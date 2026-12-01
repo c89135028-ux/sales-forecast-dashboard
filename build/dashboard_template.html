@@ -1255,17 +1255,24 @@ function trendSVG(pred, periods, W0, mfd){
       plan[1].fy = Math.max(PT-6, plan[0].fy - 14);            // 柱2 让到柱1 上方
       if(plan[0].fy - plan[1].fy < 14) plan[0].fy = Math.min(PT+ph-6, plan[1].fy + 14);
     }
-    /* 与折线标签抢位：上方优先；被顶边夹住就翻到下方，两个都翻下去时按 14px 阶梯排开 */
+    /* 与折线标签抢位：上方优先；被顶边夹住就翻到下方，两个都翻下去时按 14px 阶梯排开。
+       ⚠️ 只有一根柱值撞上折线标签时，挪到「折线上方一行」的位置可能正好落到另一根柱值的
+       11px 处（实测 W420 周报：柱1 被挪到 rl−16，柱2 原地不动，两者只差 11px 仍相撞）。
+       所以「没撞折线标签的那根柱值」也要当作已占用位置来避让 —— 上方被它占了就翻到下方阶梯。 */
     if(rl != null){
+      const far = plan.find(p=>Math.abs(p.fy - rl) >= 14);   // 没撞折线标签的那根（两根都撞时为 undefined）
+      const clearFar = fy => far == null || Math.abs(fy - far.fy) >= 14;
       let upUsed=false, downN=0;
       plan.forEach(p=>{
         if(Math.abs(p.fy - rl) >= 14) return;
         const top = PT + ph - p.hgt;
         const up = Math.max(PT-6, rl - 16);
-        if(!upUsed && Math.abs(up - rl) >= 14){
+        if(!upUsed && Math.abs(up - rl) >= 14 && clearFar(up)){
           p.fy = up; upUsed = true;
         }else{
-          p.fy = Math.min(PT+ph-6, rl + 16 + downN*14); downN++;
+          let fy = Math.min(PT+ph-6, rl + 16 + downN*14), guard=0;
+          while(guard++ < 12 && (Math.abs(fy - rl) < 14 || !clearFar(fy)) && fy < PT+ph-6) fy += 14;
+          p.fy = Math.min(PT+ph-6, fy); downN++;
         }
         p.inBar = p.inBar && p.fy >= top && p.fy <= PT+ph-6;
       });

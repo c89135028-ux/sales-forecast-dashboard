@@ -20,6 +20,10 @@ FLD = `w0 s1 g2 b3 p4 c5 o6 a7 f1_8 f2_9 f3_10 f4_11 f5_12 ids13 n0_14 rn15 f1q1
 - 断言只用字符串拼接（避免模板串转义地狱）；`rows()` 同时解析 `data-name` 与 `data-bu`。
 - 「标签重叠」柱值守门：调 pure `trendSVG`，判据 `|Δy|<12 且横向区间相交`（Arial×10.5px），13 场景×周/月须 0。
 - ⚠️ **避让顺序不能反**：①初值 → ②两柱互查错开 14px → ③最后避让折线（上方优先，贴顶翻下方阶梯）。
+- 🔴 **③ 必须带 `far` 守卫**（2026-12-01 修）：只避让「撞折线的」而不管另一根柱值，会把它推到另一根的 11px 处
+  （实测 week/month 并排 W420/517/700 各 1 处，共 6 处）。`far` = 没撞折线的那根，上方候选位须 `clearFar(up)`；
+  下方阶梯 `while` 推进直到同时避开 `rl` 与 `far`。
+- 🔴 **`RUNTIME OK` 是无条件打印的常量，不能当通过依据** —— 逐项看 `OK`/`✕`；**没有回归就换数据前，先用备份里的旧看板跑一遍作对照**。
 - ⚠️ 模板串里 `\n` 写 `\\n`、正则写 `\\s`/`\\/`/`\\+`，否则 `Invalid regular expression flags` / `Nothing to repeat`。
 - 用例清单（部分）：`负责人唯一`、`Q4清单勾选`、`标签重叠`。
 
@@ -80,6 +84,8 @@ mask = is_orphan & newv.notna()   # 查不到的保留原值
 
 ## 环境 / 构建注意事项
 - `python` 可能缺库 → `pip install numpy pandas openpyxl`。
+- ⛔ **headless Edge 已失效**（2026-12-01 实测）：`--dump-dom` 与 `--screenshot` 都 0 字节输出
+  （`--headless` / `=new` / `=old` + `--no-sandbox` 全试过）。复核改用**数据层 + 内联 `const DB` 比对 + 文本层**替代。
 - pandas 3.x `astype(str)` 不再把 NaN 变 `'nan'` → 先 `fillna('')` 再 `astype(str)`；无 SKU 空行构建与 verify 同规则剔除。
 - ⚠️ 源表末行「合计」会翻倍总量，merge 前先剔除。
 - 无 `zip` 命令 → Python `zipfile`，**arcname 相对快照目录** + 反斜杠换正斜杠，否则 verify 全「不一致」。
