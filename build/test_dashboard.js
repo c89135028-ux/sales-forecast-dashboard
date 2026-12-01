@@ -253,6 +253,74 @@ out.筛选面板 = (()=>{
     return '渲染='+(/筛选 产品组/.test(h)?'ok':'fail')+' 项='+(h.match(/class="fitem"/g)||[]).length+' 勾选框='+(h.match(/data-fv=/g)||[]).length+' 首项名='+first+' 含undefined='+bad+' 已打开='+opened+' 关闭后hidden='+document.getElementById('fpop').hidden;
   }catch(e){ return 'ERR:'+e.message; }
 })();
+
+/* 筛选面板「搜索完直接点应用 = 只看命中的这条」：
+   用户 2026-12-01 —— 以前搜完还得先「清空」再逐条勾，现在搜索态下点「应用」即以命中项为筛选结果。
+   同时验证：① 没搜索时「应用」仍按勾选（不误伤）；② 全选/清空仍清掉搜索词；③ 一个都没命中时不把表清空。 */
+out.筛选搜索应用 = (()=>{
+  try{
+    const DIM='产品组';
+    state.site='ALL'; state.pidx=LASTW; state.hide={}; state.hideAux={}; state.cf={}; state.q={}; renderAll();
+    const anchor={getBoundingClientRect:()=>({left:100,right:160,top:200,bottom:220})};
+    const rowNames=()=>{ const h=grab(DIM); return [...h.matchAll(/data-name="([^"]*)"/g)].map(m=>m[1]); };
+
+    // 拿一个确定存在的名称（取当前全表第一项）
+    openFilter(DIM, anchor, groupByDim(recsFor({}), DIM));
+    const all=[...fpop.all];
+    const target=String(all[0]);
+    const fullN=rowNames().length;
+
+    // ① 搜索目标 → 直接点「应用」（不动勾选）
+    fpop.q=target;
+    applySearchHide(); fSyncCount();
+    const matchN=fSearchMatches().length;
+    const headTxt=fHeadText();             // 搜索态应为「匹配 N 项」
+    applyFilter();                       // ← 关键：搜索态下点应用
+    const after=rowNames();
+    const onlyTarget = after.length>0 && after.every(n=>String(n).includes(target))
+                       && after.length===matchN;
+
+    // 复原筛选，再回到干净状态做后续断言
+    openFilter(DIM, anchor, groupByDim(recsFor({}), DIM));
+    fpop.sel=new Set(fpop.all); applyFilterLive(true);
+    const cleanN=rowNames().length;
+
+    // ② 没搜索时点「应用」仍按勾选：先勾掉一项，再应用 → 表应少一行
+    openFilter(DIM, anchor, groupByDim(recsFor({}), DIM));
+    const dropOne=String(fpop.all[0]);
+    fpop.sel.delete(dropOne);
+    applyFilter();
+    const afterDrop=rowNames();
+    const honorClick = afterDrop.length===cleanN-1 && !afterDrop.includes(dropOne);
+
+    // ③ 全选 / 清空 会清掉搜索词（避免「还有隐藏项」的误解）
+    openFilter(DIM, anchor, groupByDim(recsFor({}), DIM));
+    fpop.q='zzz-不存在-zzz'; applySearchHide();
+    fCheckAll(false); const qAfterNone=fpop.q;
+    fpop.q='zzz-不存在-zzz'; fCheckAll(true); const qAfterAll=fpop.q;
+
+    // ④ 搜索一个都不命中时点「应用」：不动现有筛选（表不能被清空）
+    openFilter(DIM, anchor, groupByDim(recsFor({}), DIM));
+    const before4=rowNames().length;
+    fpop.q='zzz-不存在-zzz';
+    applyFilter();
+    const notCleared = rowNames().length===before4;
+    const noMatchWarn = fSearchMatches().length===0;
+
+    // 收尾复原
+    state.hide={}; state.hideAux={}; state.q={}; fpop.q=''; renderAll();
+
+    const pass = onlyTarget && honorClick && qAfterNone==='' && qAfterAll===''
+                 && notCleared && noMatchWarn && matchN>0 && /匹配 1 项/.test(headTxt);
+    return '全量='+fullN+' 目标='+target+' 命中='+matchN
+      +' 搜索后应用只剩命中='+onlyTarget+'（实际 '+after.length+' 行：'+after.slice(0,3).join('/')+'…）'
+      +' 搜索态头部='+headTxt
+      +' 无搜索仍按勾选='+honorClick+'（勾掉1项后 '+cleanN+'→'+afterDrop.length+'）'
+      +' 清空/全选清搜索词='+(qAfterNone===''&&qAfterAll==='')
+      +' 零命中不清空表='+notCleared
+      +' 判定='+(pass?'OK':'FAIL');
+  }catch(e){ return 'ERR:'+e.message; }
+})();
 out.列表板块 = (()=>{
   state.pidx = LASTW; state.site='ALL'; state.hide={}; state.q={}; renderAll();
   const h = grab('国家Listing');
@@ -1077,6 +1145,47 @@ out.Q4清单勾选 = (()=>{
     +' 等于全量不生效='+sameAsAll+' 去「'+target+'」后不含='+gone+' 计数='+keptCount+'/'+expect+'='+countOk
     +' 空集不生效='+emptyNoEffect+' 数值∩清单='+bothOk+(badInfo?' ✕'+badInfo:'')+' 清空复原='+cleared
     +' 判定='+(txtIns===3&&pickBtns===3&&sameAsAll&&gone&&countOk&&emptyNoEffect&&bothOk&&cleared?'OK':'FAIL');
+})();
+
+/* 巴西站淘汰筛选：清单来源 = SKU淘汰清单-1126.xlsx（状态列「淘汰」进 DB.elimSkus，「保留」即正常）。
+   断言三件事：① 三档芯片只在巴西站出现；② 全量 = 淘汰 + 正常（守恒）；
+   ③ 「淘汰」档命中的 SKU 维度，其 最早SKU 必在 DB.elimSkus 内、「正常」档必不在。 */
+out.巴西淘汰筛选 = (()=>{
+  try{
+    const brIdx = D.sites.findIndex(s=>s.code==='Amazon.com.br.new');
+    const mxIdx = D.sites.findIndex(s=>s.code==='Amazon.com.mx.new');
+    if(brIdx<0) return '无巴西站，跳过';
+    const elimLookup = new Set((DB.elimSkus||[]).map(String));
+    if(!elimLookup.size) return '✕ DB.elimSkus 为空';
+    const ds = D.dims['SKU'];
+
+    // ① 芯片只在巴西站出现
+    const origSite = state.site;
+    state.site = mxIdx; renderAll();
+    const egAtMx = document.getElementById('elimGroup').style.display;
+    state.site = brIdx; renderAll();
+    const egAtBr = document.getElementById('elimGroup').style.display;
+    const chips = (store['id:elimChips']||'').match(/data-elim="([^"]*)"/g)||[];
+    const chipOnlyBr = (egAtBr!=='none') && (egAtMx==='none');
+
+    // ②③ 三档计数与集合正确性
+    const cnt = mode => { state.elim = mode; return recsFor({allSites:false, period:true}).length; };
+    const allN = cnt('ALL'), elimN = cnt('elim'), okN = cnt('ok');
+    state.elim = 'elim';
+    const elimBad = recsFor({allSites:false, period:true})
+      .filter(r=> !elimLookup.has(String(ds[r.k]).split('|')[0])).length;
+    state.elim = 'ok';
+    const okBad = recsFor({allSites:false, period:true})
+      .filter(r=> elimLookup.has(String(ds[r.k]).split('|')[0])).length;
+
+    state.elim = 'ALL'; state.site = origSite; renderAll();
+    const sumOk = (elimN + okN === allN);
+    const pass = chipOnlyBr && sumOk && elimBad===0 && okBad===0 && elimN>0 && okN>0 && chips.length===3;
+    return '清单='+elimLookup.size+'个 芯片只在巴西站='+chipOnlyBr
+      +' 全量='+allN+' 淘汰='+elimN+' 正常='+okN+' 淘汰+正常=全量='+sumOk
+      +' 淘汰档越界='+elimBad+' 正常档越界='+okBad
+      +' 判定='+(pass?'OK':'FAIL');
+  }catch(e){ return 'ERR:'+e.message; }
 })();
 
 console.log(JSON.stringify(out,null,1));

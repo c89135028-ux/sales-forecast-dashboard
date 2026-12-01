@@ -1507,13 +1507,14 @@ function openFilter(key, anchor, rows){
 function renderFPop(){
   const el=document.getElementById('fpop');
   el.innerHTML=`
-    <div class="fph"><b>筛选 ${esc(DIM_LABEL[fpop.dim])}${fpop.aux?`<span style="font-weight:400;color:var(--muted)"> · ${esc(DIM_LABEL[fpop.main])}表内</span>`:''}</b><em>已选 ${fpop.sel.size} / ${fpop.all.length}</em></div>
+    <div class="fph"><b>筛选 ${esc(DIM_LABEL[fpop.dim])}${fpop.aux?`<span style="font-weight:400;color:var(--muted)"> · ${esc(DIM_LABEL[fpop.main])}表内</span>`:''}</b><em>${fHeadText()}</em></div>
     <input class="fsearch" type="search" placeholder="搜索…" value="${esc(fpop.q)}">
     <div class="flist">${fpop.all.length? fpop.all.map(fItemHTML).join('') : '<div class="fempty">暂无可筛选项目</div>'}</div>
     <div class="fpf">
       <button data-fall>全选</button><button data-fnone>清空</button><button data-freset>重置</button>
       <button class="pri" data-fapply>应用</button>
     </div>`;
+  applySearchHide();          // 重渲染后把搜索的「只显示命中项」重新应用上
 }
 
 function fItemHTML(name){
@@ -1522,15 +1523,48 @@ function fItemHTML(name){
   return `<label class="fitem" data-v="${esc(s)}" title="${esc(lab)}"><input type="checkbox" data-fv="${esc(s)}"${fpop.sel.has(s)?' checked':''}><span class="fn">${esc(lab)}</span></label>`;
 }
 
+/* 当前搜索词命中的条目；没搜索时返回 null（= 未进入搜索态） */
+function fSearchMatches(){
+  const q=(fpop.q||'').trim();
+  if(!q) return null;
+  return fpop.all.filter(n=>String(n).includes(q));
+}
+
+/* 搜索词非空时只显示命中项（纯显示层，不改勾选状态） */
+function applySearchHide(){
+  const q=(fpop.q||'').trim();
+  document.querySelectorAll('#fpop .fitem').forEach(it=>{
+    it.style.display=(!q||String(it.dataset.v).includes(q))?'':'none';
+  });
+}
+
+/* 头部计数：搜索态显示「匹配 N 项 · 应用只看这些」，否则显示「已选 X / Y」 */
+function fHeadText(){
+  const m=fSearchMatches();
+  if(m) return `匹配 ${m.length} 项`;
+  return `已选 ${fpop.sel.size} / ${fpop.all.length}`;
+}
+
 function fSyncCount(){
   const em=document.querySelector('#fpop .fph em');
-  if(em) em.textContent=`已选 ${fpop.sel.size} / ${fpop.all.length}`;
+  if(em) em.textContent=fHeadText();
 }
 
 function fCheckAll(flag){
   fpop.sel = flag? new Set(fpop.all) : new Set();
   document.querySelectorAll('#fpop input[data-fv]').forEach(cb=>{ cb.checked=flag; });
+  /* 全选 / 清空是「对全部条目」的操作 —— 清掉搜索词并把列表显示全，
+     否则列表里还留着隐藏项，计数看着不对（用户 12-01） */
+  clearFSearch();
   fSyncCount();
+}
+
+/* 清掉搜索词：复位输入框、显示全部条目 */
+function clearFSearch(){
+  fpop.q='';
+  const s=document.querySelector('#fpop input.fsearch');
+  if(s) s.value='';
+  applySearchHide();
 }
 
 function applyFilterLive(keepOpen){
@@ -1549,7 +1583,16 @@ function applyFilterLive(keepOpen){
   if(newList) newList.scrollTop = scrollTop;
 }
 
-function applyFilter(){ applyFilterLive(false); }
+/* 「应用」：搜索框有内容时，直接以**命中的那些条目**作为筛选结果（不用先清空再逐条勾选）；
+   没搜索时保持原有语义（应用当前勾选状态）。 */
+function applyFilter(){
+  const m=fSearchMatches();
+  if(m){
+    if(!m.length){ fSyncCount(); return; }   // 一个都没命中：不动现有筛选，避免把表清空
+    fpop.sel=new Set(m);
+  }
+  applyFilterLive(false);
+}
 
 function closeFilter(){ const el=document.getElementById('fpop'); if(el) el.hidden=true; }
 
@@ -1570,8 +1613,8 @@ fpopEl.addEventListener('change', ev=>{
 fpopEl.addEventListener('input', ev=>{
   const s=ev.target.closest('input.fsearch'); if(!s) return;
   fpop.q=s.value;
-  const q=s.value.trim();
-  document.querySelectorAll('#fpop .fitem').forEach(it=>{ it.style.display=(!q||it.dataset.v.includes(q))?'':'none'; });
+  applySearchHide();
+  fSyncCount();          // 搜索态头部改显示「匹配 N 项」
 });
 document.addEventListener('click', ev=>{
   const el=document.getElementById('fpop');

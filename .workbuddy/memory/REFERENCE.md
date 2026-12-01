@@ -25,7 +25,8 @@ FLD = `w0 s1 g2 b3 p4 c5 o6 a7 f1_8 f2_9 f3_10 f4_11 f5_12 ids13 n0_14 rn15 f1q1
   下方阶梯 `while` 推进直到同时避开 `rl` 与 `far`。
 - 🔴 **`RUNTIME OK` 是无条件打印的常量，不能当通过依据** —— 逐项看 `OK`/`✕`；**没有回归就换数据前，先用备份里的旧看板跑一遍作对照**。
 - ⚠️ 模板串里 `\n` 写 `\\n`、正则写 `\\s`/`\\/`/`\\+`，否则 `Invalid regular expression flags` / `Nothing to repeat`。
-- 用例清单（部分）：`负责人唯一`、`Q4清单勾选`、`标签重叠`。
+- 用例清单（部分）：`负责人唯一`、`Q4清单勾选`、`标签重叠`、`巴西淘汰筛选`（12-01 新增：
+  芯片只在巴西站 / 全量=淘汰+正常守恒 / 两档越界=0）。
 
 ## 视觉细节
 - 达成率五档配色：≥110 实心深红白字、100~110 浅红、90~100 浅橙、80~90 浅绿、<80 实心绿白字；图例每板块底部一份。
@@ -35,6 +36,17 @@ FLD = `w0 s1 g2 b3 p4 c5 o6 a7 f1_8 f2_9 f3_10 f4_11 f5_12 ids13 n0_14 rn15 f1q1
   ⚠️ 重画会丢横向滚动 → `bindSorts` 记 `.tscroll` 的 `scrollLeft`+`scrollY` 并还原。
 - 附属列 `AUX_DEFS`：Listing=三级分类（取订单最大，多分类 `+N`）；SKU=三级分类+国家Listing（五列固定）。每列独立表头筛选（键 `维度@列名`，`state.hideAux`），只影响本表、多列取交集。列宽可拖（表头右 9px 手柄，双击复位），存 `state.colW[维度]`。
 - 表头条件筛选补充：状态 `state.cf[维度|'_site']={列key:{op,v}}` + `state.cfOpen[表key]`，`loadMode` 清。比率列 `CF_PCT`（7 项）按百分数输入。⚠️ 全局 `svg{width:100%}` 会拉满图标 → `.cfbtn svg{9px}`。
+- **名称勾选弹层 `fpop`**（表头 `维度`/`维度@附属列` 的「筛选」按钮，非条件筛选）：
+  `fpop={key,main,aux,dim,all,sel,q}`，`openFilter(key,anchor,rows)` 起、`applyFilterLive/applyFilter` 落。
+  - 🔴 **搜索后点「应用」= 只看命中项**（用户 2026-12-01）：`applyFilter()` 里搜索词非空则以
+    `fSearchMatches()` 覆盖 `sel`；**零命中时不动现有筛选**（否则表被清空）。
+  - `fSearchMatches()`：命中数组，无搜索词返回 `null`（区分「未搜索」与「搜了 0 条」）。
+  - `fHeadText()`：搜索态显示「匹配 N 项」，否则「已选 X / Y」。
+  - `clearFSearch()`：全选/清空/重置都清搜索词并显示全条目（由 `fCheckAll` 调）。
+  - `renderFPop()` 末尾要 `applySearchHide()`（重渲染后重放隐藏态）。
+  - ⚠️ **主列筛选改行数，附属列（`维度@附属列`）筛选只清单元格、不改行数** —— 探针定位「筛选」按钮时
+    别拿 `thead th[0].fbtn`（那是附属列），要按 `th.textContent` 精确匹配列名。
+  - 用例：`筛选搜索应用`、`筛选面板`、`筛选生效`、`筛选空态`。
 - Q4 文字筛选补充：`Q4_CF_TXT={aux,name,own}`；`q4CfMatch`=数值∩关键字∩清单；`cfQ4Rows` 给清单候选值；弹层带搜索+全选/清空/重置/应用。⚠️ `cfCellHTML` 已自带 `<th>`，别再包一层。
   调试：临时加 `window.__dbgQ4(key)` 打印 `pickKeys/pickSizes/active/allN/kept`，**测完删掉还原**。
 - 趋势图：默认近 `trendWin` 期，折线 5 指标可切，**柱状随指标联动**（折线=柱1÷柱2）。两柱都标值；窄面板上下错开≥14px；标签顶部夹 `PT-6`。单站点 `.trend-grid.one{1fr}`，SVG 宽=面板宽−26、满宽柱 44px、高 300；缩放>60px 重绘。
@@ -82,10 +94,21 @@ mask = is_orphan & newv.notna()   # 查不到的保留原值
 - 实测（11-24 周报）：停产 612 行/118 SKU → 归属 608 行、改写 100 行、保留原值 4 行。
   保留的 2 组：`化妆品收纳箱包/装饰&桌椅BU/MX`、`枕头/衣物收纳BU/MX`。
 
+## 巴西淘汰清单（细节）
+- 源 `E:/不重要文件/SKU淘汰清单-1126.xlsx`：Sheet1，**758 行**、列 = `最早SKU` / `状态更新1126确认`。
+  状态 **淘汰 448 / 保留 310**，两集合**无交集**；**覆盖率 100%**（看板巴西站周 638 / 月 639 个最早SKU 全在清单内）。
+- `merge_data.py`：`ELIM_PATH` + `ELIM_STATUS_COL='状态更新1126确认'`；**只取「淘汰」**进 `elimSkus`。
+  ⚠️ 旧清单 `巴西淘汰产品清单—9月.xlsx`（397 行、无状态列、全按淘汰）**已被替换**，不再使用。
+- 变更影响（12-01）：`elimSkus` 397 → **448**；看板巴西站 SKU 维度「淘汰」304 → **351**（+47），「正常」370 → **323**。
+  其中旧清单 20 个 SKU 由「淘汰」转「保留」（如 `CRF021GP50`/`HSR60B`/`LLS101B56`），新增淘汰 71 个。
+- 模板零改动：`ELIM_SET` 建集合 + `recsFor` 里 `keep = elim? has : !has`，**「保留」天然落在 else 分支=正常**。
+
 ## 环境 / 构建注意事项
 - `python` 可能缺库 → `pip install numpy pandas openpyxl`。
 - ⛔ **headless Edge 已失效**（2026-12-01 实测）：`--dump-dom` 与 `--screenshot` 都 0 字节输出
-  （`--headless` / `=new` / `=old` + `--no-sandbox` 全试过）。复核改用**数据层 + 内联 `const DB` 比对 + 文本层**替代。
+  （`--headless` / `=new` / `=old` + `--no-sandbox` 全试过）。
+  ✅ **改用 Chrome**：`C:/Users/Thinkpad/AppData/Local/Google/Chrome/Application/chrome.exe`，
+  `--headless=new --disable-gpu --no-sandbox --allow-file-access-from-files --virtual-time-budget=N --dump-dom` 正常。
 - pandas 3.x `astype(str)` 不再把 NaN 变 `'nan'` → 先 `fillna('')` 再 `astype(str)`；无 SKU 空行构建与 verify 同规则剔除。
 - ⚠️ 源表末行「合计」会翻倍总量，merge 前先剔除。
 - 无 `zip` 命令 → Python `zipfile`，**arcname 相对快照目录** + 反斜杠换正斜杠，否则 verify 全「不一致」。
