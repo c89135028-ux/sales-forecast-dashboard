@@ -222,7 +222,7 @@ out.筛选按钮 = (()=>{
   return '缺按钮='+(miss.length?miss.join(','):'无')+' | 站点表无按钮='+site;
 })();
 out.筛选生效 = (()=>{
-  state.pidx = LASTW; state.site='ALL'; state.drill={}; renderAll();
+  state.pidx = LASTW; state.site='ALL'; state.drill={}; state.dimSel={}; renderAll();
   const n0 = rows(grab('产品组')).length;
   const name = rows(grab('产品组'))[0].name;
   state.hide['产品组'] = new Set([name]);
@@ -231,6 +231,7 @@ out.筛选生效 = (()=>{
   const n1 = rows(h).length;
   const active = /class="fbtn on"/.test(h);
   const cnt = (h.match(/<span class="cnt">([^<]*)<\\/span>/)||[])[1];
+  state.hide={}; state.dimSel={}; renderAll();   // 收尾（名称筛选现在会全局联动，勿影响后续用例）
   return '原'+n0+' 筛后'+n1+' 首个被筛='+name+' active='+active+' 计数='+cnt;
 })();
 out.筛选空态 = (()=>{
@@ -239,7 +240,7 @@ out.筛选空态 = (()=>{
   const h = grab('产品组');
   const note = /已全部筛除/.test(h);
   const cnt = (h.match(/<span class="cnt">([^<]*)<\\/span>/)||[])[1];
-  delete state.hide['产品组']; renderAll();
+  delete state.hide['产品组']; delete state.dimSel['产品组']; renderAll();
   return '空态提示='+note+' 计数='+cnt+' 恢复行数='+rows(grab('产品组')).length;
 })();
 out.筛选面板 = (()=>{
@@ -260,7 +261,7 @@ out.筛选面板 = (()=>{
 out.筛选搜索应用 = (()=>{
   try{
     const DIM='产品组';
-    state.site='ALL'; state.pidx=LASTW; state.hide={}; state.hideAux={}; state.cf={}; state.q={}; renderAll();
+    state.site='ALL'; state.pidx=LASTW; state.hide={}; state.hideAux={}; state.cf={}; state.q={}; state.dimSel={}; renderAll();
     const anchor={getBoundingClientRect:()=>({left:100,right:160,top:200,bottom:220})};
     const rowNames=()=>{ const h=grab(DIM); return [...h.matchAll(/data-name="([^"]*)"/g)].map(m=>m[1]); };
 
@@ -308,7 +309,7 @@ out.筛选搜索应用 = (()=>{
     const noMatchWarn = fSearchMatches().length===0;
 
     // 收尾复原
-    state.hide={}; state.hideAux={}; state.q={}; fpop.q=''; renderAll();
+    state.hide={}; state.hideAux={}; state.q={}; state.dimSel={}; fpop.q=''; renderAll();
 
     const pass = onlyTarget && honorClick && qAfterNone==='' && qAfterAll===''
                  && notCleared && noMatchWarn && matchN>0 && /匹配 1 项/.test(headTxt);
@@ -1184,6 +1185,51 @@ out.巴西淘汰筛选 = (()=>{
     return '清单='+elimLookup.size+'个 芯片只在巴西站='+chipOnlyBr
       +' 全量='+allN+' 淘汰='+elimN+' 正常='+okN+' 淘汰+正常=全量='+sumOk
       +' 淘汰档越界='+elimBad+' 正常档越界='+okBad
+      +' 判定='+(pass?'OK':'FAIL');
+  }catch(e){ return 'ERR:'+e.message; }
+})();
+
+out.名称筛选联动 = (()=>{
+  try{
+    const dim='国家Listing';
+    state.site='ALL'; state.bizGroup='ALL'; state.elim='ALL';
+    state.drill={}; state.drillBu={}; state.dimSel={}; state.hide={};
+    renderAll();
+    /* 过滤前基线 */
+    const before = { a: sumRecs(recsFor({dimSelExcept:null})).a,
+                     sku: groupByDim(recsFor({dimSelExcept:'SKU'}), 'SKU').length,
+                     lst: groupByDim(recsFor({dimSelExcept:dim}), dim).length };
+    /* 选订单销量最高的那个 listing（模拟表头名称筛选只勾它 → 应用） */
+    const g0 = groupByDim(recsFor({dimSelExcept:dim}), dim).sort((x,y)=>y.a-x.a);
+    if(!g0.length) return '该维度无数据';
+    const pick = g0[0].name;
+    const pickA = g0[0].a;
+    state.dimSel[dim] = new Set([pick]);
+    state.hide[dim]  = new Set(g0.slice(1).map(o=>o.name));
+    renderAll();
+
+    /* ① 本板块只剩被选项 */
+    const selfN = groupByDim(recsFor({dimSelExcept:dim}), dim).filter(o=>o.name===pick).length;
+    /* ② 其它板块（SKU）随筛选收敛，且每条记录都命中被选项 */
+    const idx=DIDX[dim], dmap=D.dims[dim];
+    const skuList = recsFor({dimSelExcept:'SKU'});
+    const allHit = skuList.every(r=> dmap[r[idx]]===pick);
+    const after = { a: sumRecs(skuList).a,
+                    sku: groupByDim(skuList, 'SKU').length };
+    /* ③ 顶部 KPI 订单销量 = 被选项自己的订单销量（全看板联动） */
+    const kpiOk = Math.abs(after.a - pickA) < 0.51;
+    /* ④ 药丸出现，点 ✕ 移除后复原 */
+    const pill = (store['id:drillBar']||'').indexOf('data-fclear="'+dim+'"') >= 0;
+    delete state.dimSel[dim]; delete state.hide[dim]; renderAll();
+    const restored = (groupByDim(recsFor({dimSelExcept:'SKU'}),'SKU').length === before.sku)
+                     && (sumRecs(recsFor({dimSelExcept:null})).a === before.a);
+
+    const pass = selfN===1 && after.sku<before.sku && allHit && kpiOk && pill && restored;
+    return '维度='+dim+' 选项='+pick
+      +' 本板块行数='+before.lst+'→'+selfN
+      +' 其它板块SKU='+before.sku+'→'+after.sku+' 全部命中='+allHit
+      +' 顶部订单销量='+fmtN(before.a)+'→'+fmtN(after.a)+'(该项='+fmtN(pickA)+' 相符='+kpiOk+')'
+      +' 药丸='+pill+' 移除后复原='+restored
       +' 判定='+(pass?'OK':'FAIL');
   }catch(e){ return 'ERR:'+e.message; }
 })();

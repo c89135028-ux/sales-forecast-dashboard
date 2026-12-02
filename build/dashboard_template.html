@@ -88,6 +88,12 @@ h1{margin:0;font-size:21px;font-weight:700;letter-spacing:.2px}
 .drillbar .dchip i:hover{opacity:1}
 .drillbar .reset{background:#fff;border:1px dashed #c9d3e6;color:var(--muted);border-radius:9px;padding:5px 11px;font-size:12.5px;cursor:pointer}
 .drillbar .reset:hover{color:var(--up);border-color:#f0c0c0}
+/* 名称筛选（全看板联动）药丸：与「下钻」区分色（青绿），点 ✕ 即移除 */
+.drillbar .fchip{display:inline-flex;align-items:center;gap:7px;background:#e6f6f1;border:1px solid #b8e3d6;
+  color:#0f6b52;border-radius:9px;padding:5px 10px;font-size:12.5px}
+.drillbar .fchip b{font-weight:600}
+.drillbar .fchip i{cursor:pointer;font-style:normal;font-size:14px;line-height:1;opacity:.7}
+.drillbar .fchip i:hover{opacity:1}
 /* ---------- 宽表（多维指标表） ---------- */
 .tscroll{overflow-x:auto;margin:0 6px;border:1px solid var(--line2);border-radius:10px;background:#fff}
 table.wide{table-layout:fixed;width:100%;min-width:1924px;border-collapse:separate;border-spacing:0}
@@ -758,7 +764,7 @@ function loadMode(key){
     for(const [c, s] of seen){ if(s.size>1) CROSS_CATS.add(c); }
   }
   state.pidx = D.periods.length-1;
-  state.site = 'ALL'; state.bizGroup = 'ALL'; state.elim = 'ALL'; state.drill = {}; state.drillBu = {}; state.hide = {}; state.cf = {}; state.cfOpen = {}; state.qpick = {}; state.hideAux = {}; state.top = {}; state.q4more = {}; state.trendIdx = state.trendIdx || 'mRate';
+  state.site = 'ALL'; state.bizGroup = 'ALL'; state.elim = 'ALL'; state.drill = {}; state.drillBu = {}; state.dimSel = {}; state.hide = {}; state.cf = {}; state.cfOpen = {}; state.qpick = {}; state.hideAux = {}; state.top = {}; state.q4more = {}; state.trendIdx = state.trendIdx || 'mRate';
   state.sort = {}; DIM_KEYS.forEach(k=>{ state.sort[k] = {k:'a', dir:-1}; });   // 默认各表都按订单销量从高到低
   state.sort['_site'] = {k:'a', dir:-1};
   document.title = `拉美销售预测达成看板`;
@@ -803,6 +809,27 @@ function matchDrill(r){
   }
   return true;
 }
+/* 维度「名称筛选」全看板联动（用户 2026-12-02）：
+   在某个板块用「名称」列筛出若干项后，被筛掉的项在**其它所有板块**里也要被排除。
+   与「下钻」的区别：下钻是点行标题、同一维度互斥；这里是表头名称筛选、支持多选。
+   ⚠️ 本维度自身要排除（`except`）：本板块该显示被选的这几项、而不是「含任一被选项的记录」
+   —— 否则本维度会出现未被选中的行（正是本次要修的 bug）。 */
+function dimSelMatch(r, except){
+  for(const k in state.dimSel){
+    if(k===except) continue;                 // 本维度不自过滤
+    const sel=state.dimSel[k];
+    if(sel && sel.size){
+      const idx=DIDX[k]; if(idx==null) continue;
+      if(!sel.has(D.dims[k][r[idx]])) return false;
+    }
+  }
+  return true;
+}
+/* 某维度被名称筛选的项（Set）；未筛选返回 null */
+function dimSelNames(k){
+  const s=state.dimSel[k];
+  return (s && s.size) ? s : null;
+}
 function recsFor(opts){
   const usePeriod = opts.period===undefined? true : opts.period;
   const pIdx = opts.pIdx===undefined? state.pidx : opts.pIdx;
@@ -814,6 +841,7 @@ function recsFor(opts){
     if(usePeriod && r.w!==pIdx) continue;
     if(state.bizGroup!=='ALL' && r.g!==state.bizGroup) continue;
     if(!matchDrill(r)) continue;
+    if(!dimSelMatch(r, opts.dimSelExcept)) continue;      // 名称筛选（全局联动）
     /* 巴西站淘汰筛选：只影响 SKU 维度（k=rec 中的 SKU 下标），不相当于下钻 */
     if(state.elim!=='ALL'){
       const keep = state.elim==='elim' ? ELIM_SET.has(r.k) : !ELIM_SET.has(r.k);
@@ -948,21 +976,39 @@ function renderFilters(){
   });
 
   const db=document.getElementById('drillBar');
-  const keys=Object.keys(state.drill);
-  if(!keys.length){
-    db.innerHTML = `<span style="font-size:12px;color:#98a5bd">提示：点击任意板块的表格行，即可按该维度项下钻，下方所有板块会同步过滤</span>`;
+  const dkeys=Object.keys(state.drill);
+  const fkeys=Object.keys(state.dimSel).filter(k=>state.dimSel[k] && state.dimSel[k].size);
+  if(!dkeys.length && !fkeys.length){
+    db.innerHTML = `<span style="font-size:12px;color:#98a5bd">提示：点击任意板块的表格行即可按该维度项<b>下钻</b>；在表头「名称」列点漏斗可<b>筛选</b>若干项 —— 两者都会让下方所有板块同步过滤</span>`;
   }else{
-    db.innerHTML = keys.map(k=>{
+    const dchips = dkeys.map(k=>{
       const bu = (state.drillBu||{})[k];
       return `<span class="dchip">${DIM_LABEL[k]}：<b>${esc(prettyName(k, state.drill[k]))}</b>${bu?` <em style="font-style:normal;color:#7b8aa6">· ${esc(bu)}</em>`:''}<i data-clear="${k}" title="移除">✕</i></span>`;
-    }).join('')
-      + `<span class="reset" id="resetDrill">清除全部下钻</span>`;
+    }).join('');
+    /* 名称筛选药丸：点 ✕ 移除，清除对应 state.dimSel（连带清掉本表勾选，避免显示/联动不一致） */
+    const fchips = fkeys.map(k=>{
+      const S=state.dimSel[k];
+      const one = S.size===1 ? esc(prettyName(k, [...S][0])) : `${S.size} 项`;
+      return `<span class="fchip">${DIM_LABEL[k]} 筛选：<b>${one}</b><i data-fclear="${k}" title="移除该筛选">✕</i></span>`;
+    }).join('');
+    db.innerHTML = dchips + fchips
+      + `<span class="reset" id="resetDrill">清除全部下钻${fchips?' / 筛选':''}</span>`;
     db.querySelectorAll('i[data-clear]').forEach(el=>el.onclick=()=>{
       delete state.drill[el.dataset.clear];
       if(state.drillBu) delete state.drillBu[el.dataset.clear];
       renderAll();
     });
-    const r=document.getElementById('resetDrill'); if(r) r.onclick=()=>{ state.drill={}; state.drillBu={}; renderAll(); };
+    db.querySelectorAll('i[data-fclear]').forEach(el=>el.onclick=()=>{
+      delete state.dimSel[el.dataset.fclear];
+      delete state.hide[el.dataset.fclear];       // 本表勾选一并清掉
+      renderAll();
+    });
+    const r=document.getElementById('resetDrill');
+    if(r) r.onclick=()=>{
+      state.drill={}; state.drillBu={};
+      for(const k of Object.keys(state.dimSel)) delete state.hide[k];   // 连带清掉各表名称列勾选
+      state.dimSel={}; renderAll();
+    };
   }
 }
 
@@ -1569,13 +1615,25 @@ function clearFSearch(){
 
 function applyFilterLive(keepOpen){
   const main=fpop.main, isAux=!!fpop.aux;
+  const list = document.querySelector('#fpop .flist');
+  const scrollTop = list ? list.scrollTop : 0;
   const hide=new Set(fpop.all.filter(n=>!fpop.sel.has(n)));
   const bag = isAux? state.hideAux : state.hide;
   const slot = isAux? fpop.key : main;
   if(hide.size) bag[slot]=hide; else delete bag[slot];
-  const list = document.querySelector('#fpop .flist');
-  const scrollTop = list ? list.scrollTop : 0;
-  renderDim(blockOf(main));
+  /* 主列（名称列）筛选 → 全看板联动（用户 2026-12-02）：
+     被筛掉的项在其它所有板块、顶部卡片/KPI、占比条、Q4 清单里一并排除。
+     附属列（xx@yy）只清单元格、不改行数，保持原语义、不联动。
+     三级分类带 BU 时记下 BU，避免把「边桌·家具BU」放到另一个 BU 的全部行。
+     本维度自身不再重复过滤 —— state.hide 已负责本表的显示层过滤。 */
+  if(!isAux){
+    if(fpop.sel.size && fpop.sel.size<fpop.all.length){
+      state.dimSel[main] = new Set(fpop.sel);
+    }else{
+      delete state.dimSel[main];
+    }
+  }
+  renderAll();
   if(!keepOpen){ closeFilter(); return; }
   // 重渲染后重建弹窗内容（原地保留，不做重新定位——anchor 可能已被替换）
   renderFPop();
@@ -2288,7 +2346,9 @@ function rowHTML(r, i, colLabel, curTot, on, twoCol, auxList, clkRate){
 }
 
 function dimBlock(section, dimKey, blockNo){
-  const curList=recsFor({});
+  /* 名称筛选：本维度只看被选项，其它维度按 dimSelMatch 排除（用户 2026-12-02 全看板联动） */
+  const selfSel = dimSelNames(dimKey);
+  const curList=recsFor({dimSelExcept:dimKey});
   const curTot=sumRecs(curList);
   const curRows=groupByDim(curList, dimKey);
   // 附属列（名称列前的身份列）：每列一份聚合同映射，且各自独立可筛
@@ -2305,6 +2365,9 @@ function dimBlock(section, dimKey, blockNo){
 
   const mode=state.sort[dimKey]||DEF_SORT;
   const rowsAll=sortRows(curRows, mode);
+  /* 计数分母：本维度未被名称筛选时，分母就是「剔除本维度自身筛选后」的全量；
+     被筛选时沿用既有口径 `已筛 / 全量`（= 该项 / 全量），与截图一致。 */
+  const rowsAllFull = selfSel ? sortRows(groupByDim(recsFor({dimSelExcept:null}), dimKey), mode) : rowsAll;
   const hide=state.hide[dimKey];
   const rows = auxCols.some(c=>c.hide&&c.hide.size)
     ? rowsAll.filter(r=>auxCols.every(c=>{           // 多个附属列同时生效
@@ -2318,12 +2381,12 @@ function dimBlock(section, dimKey, blockNo){
   const base = cfOn? base0.filter(r=>cfMatch(r, dimKey)) : base0;
   const topN = state.top[dimKey]||DEF_TOP[dimKey]||12;
   const shown = base.slice(0, topN);
-  const fstat = {active: !!(hide&&hide.size), shown: base.length, all: rows.length};
+  const fstat = {active: !!(hide&&hide.size), shown: base.length, all: rowsAll.length};
 
   section.innerHTML = `
     <div class="block-head">
       <div class="btitle"><span class="bnum">${blockNo}</span><h2>${DIM_LABEL[dimKey]}</h2>
-        <span class="cnt">${base.length!==rowsAll.length? `${base.length} / ${rowsAll.length} 项` : `${rowsAll.length} 项`}</span>
+        <span class="cnt">${base.length!==rowsAllFull.length? `${base.length} / ${rowsAllFull.length} 项` : `${rowsAllFull.length} 项`}</span>
         ${scoped?`<span class="scoped">已受上级下钻过滤</span>`:''}</div>
       <div class="block-tools">${cfBtnHTML(dimKey)}${exportBtnHTML(dimKey)}${colBtnHTML(dimKey)}</div>
     </div>
@@ -2521,6 +2584,7 @@ function q4Rows(kind, dimKey){
     const r=REC[i];
     if(state.site!=='ALL' && r.s!==state.site) continue;
     if(state.bizGroup!=='ALL' && r.g!==state.bizGroup) continue;
+    if(!dimSelMatch(r)) continue;      // 名称筛选（全局联动）
     if(!ps.has(r.w)) continue;
     /* 拆行时 key = 「分类下标\u0001BU下标」，不拆时 key 就是维度下标 */
     const key = SPLIT_BU ? (r[field] + '\u0001' + r[buIdx]) : r[field];
@@ -2605,6 +2669,7 @@ function q4ScopeGap(){
     const r=REC[i];
     if(state.site!=='ALL' && r.s!==state.site) continue;
     if(state.bizGroup!=='ALL' && r.g!==state.bizGroup) continue;
+    if(!dimSelMatch(r)) continue;      // 名称筛选（全局联动）
     if(r.w!==state.pidx) continue;
     g += r.f1 - r.a;
   }

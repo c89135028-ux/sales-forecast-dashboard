@@ -46,7 +46,13 @@ FLD = `w0 s1 g2 b3 p4 c5 o6 a7 f1_8 f2_9 f3_10 f4_11 f5_12 ids13 n0_14 rn15 f1q1
   - `renderFPop()` 末尾要 `applySearchHide()`（重渲染后重放隐藏态）。
   - ⚠️ **主列筛选改行数，附属列（`维度@附属列`）筛选只清单元格、不改行数** —— 探针定位「筛选」按钮时
     别拿 `thead th[0].fbtn`（那是附属列），要按 `th.textContent` 精确匹配列名。
-  - 用例：`筛选搜索应用`、`筛选面板`、`筛选生效`、`筛选空态`。
+  - 用例：`筛选搜索应用`、`筛选面板`、`筛选生效`、`筛选空态`、`名称筛选联动`。
+  - 🔴 **名称筛选全看板联动**（用户 2026-12-02）：主列筛选另存 `state.dimSel[维度]=Set(名称)`（与显示层
+    `state.hide` 分离）；`recsFor({dimSelExcept})` → `dimSelMatch(r, except)` 跳过本维度；本维自身靠
+    `state.hide` 过滤行、计数分母用 `recsFor({dimSelExcept:null})`（口径 `已筛/全量`）；
+    `applyFilterLive` 写 `dimSel` 后 **整页 `renderAll()`**（不再只重画本板块）；Q4 的 `q4Rows`/`q4ScopeGap`
+    也要接；`drillBar` 出 `.fchip` 药丸可移除。⚠️ **附属列不联动**；**值必须是 Set**（写 `{set,bu}` 会静默失效）。
+    ⚠️ 探针取漏斗按钮要按 `dataset.fopen==='国家Listing'` 精确匹配，`querySelector` 首个会拿到附属列按钮。
 - Q4 文字筛选补充：`Q4_CF_TXT={aux,name,own}`；`q4CfMatch`=数值∩关键字∩清单；`cfQ4Rows` 给清单候选值；弹层带搜索+全选/清空/重置/应用。⚠️ `cfCellHTML` 已自带 `<th>`，别再包一层。
   调试：临时加 `window.__dbgQ4(key)` 打印 `pickKeys/pickSizes/active/allN/kept`，**测完删掉还原**。
 - 趋势图：默认近 `trendWin` 期，折线 5 指标可切，**柱状随指标联动**（折线=柱1÷柱2）。两柱都标值；窄面板上下错开≥14px；标签顶部夹 `PT-6`。单站点 `.trend-grid.one{1fr}`，SVG 宽=面板宽−26、满宽柱 44px、高 300；缩放>60px 重绘。
@@ -112,6 +118,10 @@ mask = is_orphan & newv.notna()   # 查不到的保留原值
 - pandas 3.x `astype(str)` 不再把 NaN 变 `'nan'` → 先 `fillna('')` 再 `astype(str)`；无 SKU 空行构建与 verify 同规则剔除。
 - ⚠️ 源表末行「合计」会翻倍总量，merge 前先剔除。
 - 无 `zip` 命令 → Python `zipfile`，**arcname 相对快照目录** + 反斜杠换正斜杠，否则 verify 全「不一致」。
+  ⚠️ **快照目录名必须是 `YYYY-MM-DD_HHmm`**（`verify_backup.py` 按此解析），zip 名是 `销售预测达成看板_<stamp>.zip`；
+  zip 内**不带包裹目录**（条目直接是 `index.html` / `build/...`），清单应与上一份一致（38 项）。
+- 🔴 **W45/W46/W47 库存表完全同构**（`5.三级分类` E/BF/BG/BH、`6.Listing` G/BV/BW/BX，表头均第 4 行）；
+  换周次**只改 `build_inventory.py` 的 `SRC`**，改前逐列比对表头文字。
 
 ## 无头 Edge 探针
 - `--screenshot` 要绝对 Windows 路径、`--user-data-dir` 每次唯一、配 `--virtual-time-budget`。
