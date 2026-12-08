@@ -1262,6 +1262,28 @@ function trendSVG(pred, periods, W0, mfd){
     p.ly=ly; prevLy=ly;
   });
 
+  /* 标签避让（跨周期）：柱值标签此前只处理「同周期两柱」与「折线标签」，
+     周期变密（月报 6 期）时会出现「周期 i 的柱2」与「周期 i+1 的柱1」横向相撞
+     （实测 W420：中心距 35.3px < 两 6 字符标签半宽和 35.5px，y 仅差 4px）。
+     这里先把折线标签当固定障碍，所有柱值标签统一收集、与「折线标签 + 已放置的柱标签」
+     一起做一次横向避让后再输出（先放也不影响层序：仍在折线之下）。 */
+  const CW_=  {'0':.556,'1':.556,'2':.556,'3':.556,'4':.556,'5':.556,'6':.556,'7':.556,'8':.556,'9':.556,
+               '.':.278,'%':.889,'K':.667,'M':.833,'+':.584,'-':.333,' ':.278};
+  const lblW = t => { let w=0; for(const ch of String(t)) w += (CW_[ch]!=null? CW_[ch] : .6); return w*10.5; };
+  const placed = pts.filter(p=>p.ly!=null).map(p=>({x:p.x, y:p.ly, w:lblW((p.r*100).toFixed(1)+'%')}));
+  const pending = [];
+  const avoid = (y0, x, w)=>{
+    let y=y0, g=0;
+    while(g++<40){
+      const hit = placed.filter(u=> Math.abs(u.x-x) < (u.w+w)/2 && Math.abs(u.y-y) < 14);
+      if(!hit.length) break;
+      const up = Math.min(...hit.map(h=>h.y)) - 14;              // 优先往上让
+      y = (up >= PT-6) ? up : (Math.max(...hit.map(h=>h.y)) + 14);  // 贴顶则改往下
+      if(y > PT+ph-6){ y = PT+ph-6; break; }
+    }
+    return y;
+  };
+
   // 柱：所选指标的分子 / 分母
   data.forEach((d,i)=>{
     const cx=PL+step*i+step/2;
@@ -1324,11 +1346,18 @@ function trendSVG(pred, periods, W0, mfd){
       });
     }
     bars.forEach((b,k)=>{
-      const bx=b[0], v=b[2], col=b[3], fy=plan[k].fy;
+      const bx=b[0], v=b[2], col=b[3], txt=fmtK(v), w=lblW(txt);
+      const fy = avoid(plan[k].fy, bx, w);            // 跨周期/跨柱横向避让
+      placed.push({x:bx, y:fy, w:w});
       const white = plan[k].inBar && fy >= b[1] && fy <= PT+ph-6;
-      s+=`<text class="bar-lbl" x="${bx.toFixed(1)}" y="${fy.toFixed(1)}" text-anchor="middle" fill="${white?'#ffffff':col}" font-weight="${white?700:600}">${fmtK(v)}</text>`;
+      pending.push({x:bx, y:fy, txt:txt, col:col, white:white});
     });
     s+=`<text class="axis-lbl" x="${cx.toFixed(1)}" y="${(PT+ph+16).toFixed(1)}" text-anchor="middle" fill="#5b6b8a">${D.periods[periods[i]].short}</text>`;
+  });
+
+  // 柱值标签统一输出（避让后）
+  pending.forEach(p=>{
+    s+=`<text class="bar-lbl" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="middle" fill="${p.white?'#ffffff':p.col}" font-weight="${p.white?700:600}">${p.txt}</text>`;
   });
 
   // 折线
