@@ -122,10 +122,13 @@ mask = is_orphan & newv.notna()   # 查不到的保留原值
 - ⚠️ 源表末行「合计」会翻倍总量，merge 前先剔除。
 - 无 `zip` 命令 → Python `zipfile`，**arcname 相对快照目录** + 反斜杠换正斜杠，否则 verify 全「不一致」。
   ⚠️ **快照目录名必须是 `YYYY-MM-DD_HHmm`**（`verify_backup.py` 按此解析），zip 名是 `销售预测达成看板_<stamp>.zip`；
-  zip 内**不带包裹目录**（条目直接是 `index.html` / `build/...`），清单应与上一份一致（当前 **41 项**：`build/*` 14 + `.workbuddy/memory/*.md` 25 + 根 `index.html` + `销售预测达成看板.html`）。
+  zip 内**不带包裹目录**（条目直接是 `index.html` / `build/...`），清单应与上一份一致（当前 **42 项**：`build/*` 14 + `.workbuddy/memory/*.md` 26 + 根 `index.html` + `销售预测达成看板.html`）。
   ⚠️ `verify_backup.py` 末尾「工作区文件均已入档」会把根目录 `_probe_*.html`（已被 `.gitignore` 忽略）也报成「漏了」，属**预期噪音**，不算失败；`看板说明.html` / `看板字段表.html` 同理（未发布产物）。
-- 🔴 **W45/W46/W47 库存表完全同构**（`5.三级分类` E/BF/BG/BH、`6.Listing` G/BV/BW/BX，表头均第 4 行）；
-  换周次**只改 `build_inventory.py` 的 `SRC`**，改前逐列比对表头文字。
+- 🔴 **库存表各周次列位置会变，换前必须逐列比对**（2026-12-10 W48 实测整体右移）：
+  - W47：`5.三级分类` E/BF/BG/BH（5/58/59/60）、`6.Listing` G/BV/BW/BX（7/74/75/76）。
+  - **W48：`5.三级分类` E/BG/BH/BI（5/62/63/64）、`6.Listing` G/CA/CB/CC（7/79/80/81）** ← 三列右移（+4 / +5）。
+  - key 列（分类 `E`、Listing `G`）与表头行（**第 4 行**）稳定；变的只是库存三列下标 → 只改 `build_inventory.py` 的 `SHEETS`。
+  - ⚠️ 页面 `tag` 读源表第 1 行 `维度更新：w47`（**源表自带标识，周次未必对**），`asOf` 读 C1（W48 = 2026-12-01）。
 - **源表识别**：`日明细数据_过滤条件` sheet 第 3 列直接写明日期区间（如 `属于"2026.11.1 - 2026.11.30"`）
   → 一眼判定是月表还是周表；月表时间列名 `年月`、周表为 `周首日`。末行 `合计` 必剔。
 - **同月重出**（2026-12-03 (14) vs (12)；2026-12-08 (18) vs (16)）：新表 append 到 `SRCS` 末尾 + `LATEST_ATTR_SRC` 用新版替换旧版；

@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """把「MX&BR冲坑周跟进」表里的 FBA 库存三列抽成 inventory.json，供 Q4 清单使用。
 
-口径（用户 2026-11-11 指定 MX，2026-11-18 追加 BR；2026-11-25 换 W46 表、2026-12-02 换 W47 表，只改 SRC）：
-  · 三级分类：sheet「5.三级分类」，按 A 列国家（MX / BR）分别聚合，key = E 列，值 = BF/BG/BH 列
-  · 国家Listing：sheet「6.Listing」，按 A 列国家分别聚合，key = G 列，值 = BV/BW/BX 列
+口径（用户 2026-11-11 指定 MX，2026-11-18 追加 BR；2026-11-25 换 W46 表、2026-12-02 换 W47 表、2026-12-10 换 W48 表，换周次只改 SRC + 库存列位置）：
+  · 三级分类：sheet「5.三级分类」，按 A 列国家（MX / BR）分别聚合，key = E 列，值 = 库存三列
+  · 国家Listing：sheet「6.Listing」，按 A 列国家分别聚合，key = G 列，值 = 库存三列
     三列依次为：总可销售展示库存 / 7DMS / 可售天数；两张表表头都在第 4 行，数据从第 5 行起。
     输出结构：{cat:{MX:{...},BR:{...}}, catBu:{MX:{...},BR:{...}}, listing:{MX:{...},BR:{...}}}
+  🔴 换周次前**必须逐列比对**库存三列位置——W47→W48 就整体右移了（见 SHEETS 注释）。
 
 两个处理约定：
   1. 一个三级分类可能因跨 BU 拆成多行（边桌/床头柜/斗柜/多场景置物架/玄关桌/简易衣柜），
@@ -22,14 +23,15 @@ import openpyxl
 BUILD = pathlib.Path(__file__).resolve().parent
 OUT = BUILD / 'inventory.json'
 
-SRC = pathlib.Path(r'E:/ziel浏览器下载/MX&BR冲坑周跟进-W47 (1).xlsx')
+SRC = pathlib.Path(r'E:/ziel浏览器下载/MX&BR冲坑周跟进-W48.xlsx')
 COUNTRIES = ('MX', 'BR')
 HEADER_ROW = 4
 
 # sheet -> (key 列, 库存列, 7DMS 列, 可售天数列) 均按 1 起算
+# ⚠️ W48 相对 W47 三列整体右移：三级分类 BF→BG(+4)、Listing BV→CA(+5)（key 列与表头行不变）
 SHEETS = {
-    'cat':     ('5.三级分类', 5, 58, 59, 60),   # E / BF / BG / BH
-    'listing': ('6.Listing',  7, 74, 75, 76),   # G / BV / BW / BX
+    'cat':     ('5.三级分类', 5, 62, 63, 64),   # E / BG / BH / BI
+    'listing': ('6.Listing',  7, 79, 80, 81),   # G / CA / CB / CC
 }
 
 
