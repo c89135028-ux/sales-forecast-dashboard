@@ -137,6 +137,8 @@ mask = is_orphan & newv.notna()   # 查不到的保留原值
 - **push 凭据**：`~/.gitconfig` 全局 helper 指向 `PortableGit/mingw64/bin/git-credential-manager.exe`（**失效**，升级后缺 `versions/5.12.3` 层）；
   可用版本是 `C:/Users/Thinkpad/.workbuddy/binaries/PortableGit/versions/1.3.0/mingw64/bin/git-credential-manager.exe`。
   修法：`git config --local credential.helper '!"<路径>"'` → push → `git config --local --unset-all credential.helper` 还原。⚠️ 沙箱**仍会报「拦截」但实际已成功** → 必须 `git ls-remote` 确认，**不重试**。
+  🔴 **`push` 与 `--unset-all` 必须分成两条命令跑**（2026-12-10 实测）：合成一条时 push 若被 SIGTERM 中断（**无 stdout/stderr**，与「有输出但报拦截」不同），还原那半句就**没跑到**，会残留 local helper。
+  中断后先 `git ls-remote` 确认远程是否已更新：已更新 → **只补跑 `--unset-all`**；未更新 → 再设 helper 重推一次。
 
 ## 无头 Edge 探针
 - `--screenshot` 要绝对 Windows 路径、`--user-data-dir` 每次唯一、配 `--virtual-time-budget`。
