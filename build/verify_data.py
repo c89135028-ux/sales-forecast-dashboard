@@ -31,6 +31,8 @@ import sys
 import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)          # 便于 import 同目录的 verify_inventory
 NAN_WORDS = {'', 'nan', 'None', 'NaN', 'NaT'}
 
 MET = {
@@ -284,6 +286,24 @@ def main():
     all_fails = []
     for k in keys:
         all_fails += check_mode(k)
+
+    # 库存三列独立核对（源 xlsx ↔ inventory.json）：与周/月无关，跑一次即可。
+    # ⚠️ 这一步专门拦「build_inventory.py 读错源表列」——test_dashboard 的库存用例是
+    #    页面 vs json 同源比对，源表读错时两者「一致地错」，拦不住（2026-12-10 晾衣架事故）。
+    if '--no-inv' not in args:
+        print()
+        print('======== 库存三列独立核对（源表 ↔ inventory.json） ========')
+        try:
+            import verify_inventory
+            rc = verify_inventory.main()
+            if rc != 0:
+                all_fails.append('库存三列与源表不一致')
+        except FileNotFoundError as e:
+            print('  （跳过：源表不存在）', e)
+        except Exception as e:            # noqa: BLE001
+            print('  ✕ 库存核对异常：', type(e).__name__, e)
+            all_fails.append(f'库存核对异常 {e}')
+
     print()
     if all_fails:
         print('ALL CHECKS FAILED：', '；'.join(all_fails))
