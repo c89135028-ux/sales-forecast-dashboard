@@ -69,11 +69,22 @@ def main():
     else:
         print('库存数据缺失，跳过:', INV_PATH)
 
+    # 月度复盘数据（站点×业务组 9 种组合 × 每月 6 指标），由 build_review.py 生成
+    REVIEW_PATH = BUILD / 'review.json'
+    review = {}
+    if REVIEW_PATH.exists():
+        review = json.loads(REVIEW_PATH.read_text(encoding='utf-8'))
+        print(f"月度复盘: {len(review.get('periods', []))} 个月｜站点 {len(review.get('sites', []))}｜"
+              f"业务组 {len(review.get('groups', []))}｜组合 {len(review.get('combos', {}))}")
+    else:
+        print('月度复盘数据缺失，跳过:', REVIEW_PATH)
+
     payload = {
         'builtAt': pd.Timestamp.now().strftime('%Y-%m-%d %H:%M'),
         'modes': modes,
         'elimSkus': elimSkus,
         'inv': inv,
+        'review': review,
     }
     OUT.write_text(json.dumps(payload, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print('written:', OUT, OUT.stat().st_size, 'bytes')

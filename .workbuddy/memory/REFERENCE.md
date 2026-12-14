@@ -71,6 +71,23 @@ FLD = `w0 s1 g2 b3 p4 c5 o6 a7 f1_8 f2_9 f3_10 f4_11 f5_12 ids13 n0_14 rn15 f1q1
 - Q4 名称弹窗 = 同一 `#tpop` 但形态是表（`renderQ4PopTable`）；行=`trendPeriods()`；**固定 10 列**（周期/M版达成/加权达成/销售预测最新版/加权/订单销量/M版订单预测缺口/加权订单预测缺口/加权版70%-130%预测量/预测量占比）；`table-layout:auto`+无 colgroup；`table.tp-tbl thead th` **必须显式 `white-space:normal`**+`text-wrap:balance`。
 - Q4 视图 `applyQ4View()`：hash 前缀 `q4`→进、空 hash→出、其它→维持现状。目录点击偏移读 `--nav-gap`，兜底 `window.scrollTo`（⚠️ 别改 hash，否则一次点击被踢回主看板）。
 
+## 月度复盘板块（细节）
+- 数据 `DB.review = {builtAt, src, unit, periods[11], metrics[6], lastIso, prevIso, sites, groups, combos}`；`build/build_review.py` 生成 `build/review.json`，`merge_data.py` 并入 `data_all.json` 的 `review` 字段。
+- 6 指标 key：`w70` 70%-130%预测权重 / `wRate` 加权达成 / `wRateOos` 加权达成(断货清洗) / `mRate` 最新版达成 / `mRateOos` 最新版达成(断货清洗) / `dms` 实际DMS。`METRICS[].fmt` = `pct` 或 `num`。
+- `combos['site|group'] = {每月:{6指标}, total:{6指标}, mom:{6指标}}`（site/group 含 `all`，9 组合）。
+  - total = 跨月 Σ分子÷Σ分母（DMS=Σ订单÷Σ自然月天数）；mom = 最新月 vs 上月（达成率/权重=百分点差、DMS=增长率）。
+- 视图切换 `applyReviewView()`：hash 前缀 `review`→进、`/^q4/` 或空→出；与 `applyQ4View()` 对称。`body.review-only` 与 `body.q4-only` 互斥。
+- CSS 显隐：`body:not(.review-only) #reviewBlock{display:none}` + `body.review-only .main>section.block:not(#reviewBlock){display:none}`（用 `display:none`，勿用 opacity/visibility）。
+- 渲染：`renderReview()`（6 指标两层表头 `#reviewTable` + 合计 `tr.rvtotal` + 环比 `tr.rvmom`）、`renderReviewFilters()`（站点/业务组胶囊，复用主看板胶囊样式）。指标列底色类 `rvw70`黄/`rvwRate`绿/`rvwRateOos`青/`rvmRate`红/`rvmRateOos`橙/`rvdms`蓝。
+- 🔴 **环比颜色**：`tr.rvmom td.rvup{color:var(--up)}`（红=达成变好/上升）、`tr.rvmom td.rvdn{color:var(--down)}`（绿=下降），与主看板语义一致（**非通用绿涨红跌**）；⚠️ 选择器必须带 `.rvmom` 前缀，否则被 `tr.rvmom td{color:var(--muted)}` 覆盖。
+- 目录 `reviewNavRows()` 目前只 `01 预测达成指标表现`；「02 低达/超达分析」待做。
+- 入口按钮 `.rvjump#reviewJump`（主看板/Q4 筛选栏），点击设 `window.location.hash='review'`；板块内 `#reviewBack` 返回按钮 `href='#'`。
+- 业务组兜底：源表空业务组（全 MX）按 `BU_GROUP` 映射补齐（`build_review.py` 内）；`build_all.py` 构建链变 6 步（在 `merge_data.py` 前插 `build_review.py`）。
+- 🔴 **复盘页顶部 meta 覆盖**：`renderTopMeta()` 顶部先判 `body.review-only`，是则覆盖 `#topMeta` 为「数据区间 2026年1月 – 2026年11月（11 个月）｜站点 2｜业务组 2｜数据源 …」并 `return`（不刷 `footNotes`）。⚠️ `applyReviewView()` 里 `_booted && now!==on` 分支须补 `renderTopMeta()`，否则进/出复盘时顶部区间不随视图切换。
+- 🔴 **复盘页筛选置顶**：`#reviewFilters` 位于 `#reviewBlock` 最顶部（`block-head` 之前）；`.rvfilters` padding `14px 16px 13px` + `border-bottom`。复盘页隐藏主看板页脚：`body.review-only footer{display:none}`（复盘自有 `reviewNote` 已含口径）。
+- 🔴 **「全部业务组」拆列展示**：`renderReview()` 里 `split = rvState.group==='all' && groups.length>1`。split 时两级表头（第 1 行 6 指标各 `colspan=3`、第 2 行 `组1/组2/总计`），`cols = groups.map(g=>combos[site|g]) + [{combo:combos[site|all],label:'总计'}]`；`host.className` 切 `rvt`/`rvt split`。非 split（选单组）`cols=[1]` 走原单列。CSS：`th.rvsub`/`th.rvsum`/`table.rvt.split{min-width:1560px}`。
+- 🔴 **复盘阈值标绿**：`RV_THRESH={w70:0.35, wRate:0.90, wRateOos:0.90, mRate:0.90, mRateOos:0.90}`（占比 35%、达成 90%；dms 无）。`rvLow(m,v)` 判低，月行+合计行加 `td.rvlow`（绿=未达成/落后）；**环比行不标**。⚠️ `rvLow` 按百分数 1 位小数四舍五入再比（`Math.round(v*1000)/10 < t*100`），否则 89.99%→显示 90.0% 却标绿。CSS `td.rvlow{color:var(--down);background:#e9f7f0;font-weight:600}` 须置于 `tr.rvtotal td` 之后（同特异性靠源序覆盖合计行背景）。
+
 ## 三级分类按 BU 拆行（细节）
 - 本期跨 BU 5 组：边桌 / 床头柜 / 斗柜 / 玄关桌 / 简易衣柜。Q4 与主看板维度表都拆两行，各自算缺口/负责人/库存；其它维度不拆。
 - 主看板 `groupByDim` 行对象带 `bu`；`rowHTML` 输出 `data-bu` + 名称后 `.butag`，**只有跨 BU 分类才带**（`CROSS_CATS` 由 loadMode 预计算）；`renderInsights` 同理。

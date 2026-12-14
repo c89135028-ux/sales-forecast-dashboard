@@ -587,6 +587,67 @@ table.q4t td.q4iv{color:#5b6a86;font-size:12px;white-space:nowrap}
   .q4grid{padding:0 10px 12px}
   table.q4t{min-width:980px}
 }
+/* ---------- 月度复盘数据 ---------- */
+/* 独立页面视图：靠 URL 的 #review 切到「月度复盘数据」这一页（与 Q4 同机制）。
+   复盘数据是独立的（1~11 月），不随主看板粒度/周期走，故隐藏顶部 filters 栏，
+   改用板块内的「站点」「业务组」胶囊筛选。 */
+body:not(.review-only) #reviewBlock{display:none}
+body.review-only .main>section.block:not(#reviewBlock){display:none}
+body.review-only .filters{display:none}
+body.review-only .drillbar{display:none}
+body.review-only footer{display:none}
+body.review-only #reviewBlock .bnum{display:none}
+body.review-only #reviewBlock h2{font-size:19px}
+.reviewback{display:none;font-size:12.5px;color:var(--accent);text-decoration:none;
+  border:1px solid var(--accent-soft);background:var(--accent-soft);border-radius:8px;
+  padding:5px 12px;white-space:nowrap}
+.reviewback:hover{background:#fff;border-color:var(--accent)}
+body.review-only .reviewback{display:inline-flex;align-items:center;gap:4px}
+#reviewBlock .rvc{scroll-margin-top:var(--nav-gap,96px)}
+.reviewnote{padding:0 16px 10px;font-size:12px;color:var(--muted);line-height:1.75}
+.reviewnote b{color:var(--ink2);font-weight:600}
+.rvfilters{display:flex;gap:22px;flex-wrap:wrap;align-items:center;padding:14px 16px 13px;border-bottom:1px solid var(--line2)}
+.rvfilters .fgroup{display:flex;align-items:center;gap:10px}
+.rvfilters .fgroup>label{font-size:12px;color:var(--muted);letter-spacing:.5px;white-space:nowrap}
+.rvtw{overflow:auto;padding:0 16px 16px}
+table.rvt{width:100%;min-width:880px;border-collapse:collapse;table-layout:fixed}
+table.rvt th{font-size:11px;font-weight:600;color:var(--ink2);text-align:center;
+  padding:7px 6px;border:1px solid var(--line2);white-space:normal;line-height:1.35}
+table.rvt th.rvmo{text-align:left;background:#f7f9fd}
+table.rvt th.rvw70{background:#fdf6e3}
+table.rvt th.rvwRate{background:#e9f7f0}
+table.rvt th.rvwRateOos{background:#e6f4f4}
+table.rvt th.rvmRate{background:#fdeeee}
+table.rvt th.rvmRateOos{background:#fdf0e5}
+table.rvt th.rvdms{background:#eaf0fe}
+/* 「全部业务组」时按业务组拆列：每个指标下 组1/组2/总计 三列 */
+table.rvt th.rvsub{background:#f7f9fd}
+table.rvt th.rvsum{background:#e8eefb;font-weight:700}
+table.rvt.split{min-width:1560px}
+table.rvt td{font-size:12.5px;padding:6px 6px;border:1px solid var(--line2);text-align:right;
+  font-variant-numeric:tabular-nums;color:var(--ink2)}
+table.rvt td.rvmo{text-align:left;color:var(--ink);font-weight:600;white-space:nowrap}
+table.rvt tr.rvtotal td{font-weight:700;background:#fafbfe}
+table.rvt tr.rvmom td{color:var(--muted)}
+table.rvt tr.rvmom td.rvup{color:var(--up);font-weight:600}
+table.rvt tr.rvmom td.rvdn{color:var(--down);font-weight:600}
+/* 阈值标绿：达成率 <90%、占比(w70) <35% → 绿（绿=未达成/落后，与主看板一致） */
+table.rvt td.rvlow{color:var(--down);background:#e9f7f0;font-weight:600}
+/* 筛选栏右侧「月度复盘」入口（与 Q4 入口并列，紧跟其后） */
+.rvjump{margin-left:8px;display:inline-flex;align-items:center;gap:5px;
+  border:1px solid #dfe6f5;background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;
+  font-family:inherit;font-size:12.5px;font-weight:700;color:var(--ink);white-space:nowrap;
+  transition:border-color .15s,box-shadow .15s,background .15s;box-shadow:0 1px 2px rgba(21,32,58,.04)}
+.rvjump:hover{border-color:var(--accent);background:#fbfcff;box-shadow:0 2px 8px rgba(47,91,215,.14)}
+.rvjump::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+body.review-only .rvjump{display:none}
+@media (max-width:860px){
+  .rvjump{margin-left:0}
+}
+@media (max-width:1080px){
+  table.rvt{min-width:780px}
+  table.rvt th, table.rvt td{padding:5px 4px}
+}
 
 </style>
 </head>
@@ -615,6 +676,7 @@ table.q4t td.q4iv{color:#5b6a86;font-size:12px;white-space:nowrap}
         <span class="q4j-t">Q4冲销异常</span>
         <span class="q4j-n" id="q4JumpN">—</span>
       </button>
+      <button class="rvjump" id="reviewJump" type="button" title="跳到月度复盘数据板块">月度复盘</button>
     </div>
     <div class="drillbar" id="drillBar"></div>
   </div>
@@ -657,6 +719,17 @@ table.q4t td.q4iv{color:#5b6a86;font-size:12px;white-space:nowrap}
     </div>
     <div class="q4note" id="q4Note"></div>
     <div class="q4grid" id="q4Grid"></div>
+  </section>
+
+  <section class="block" id="reviewBlock">
+    <div class="rvfilters" id="reviewFilters"></div>
+    <div class="block-head">
+      <div class="btitle"><span class="bnum">10</span><h2>月度复盘数据</h2>
+        <span class="cnt" id="reviewScope"></span></div>
+      <a class="reviewback" id="reviewBack" title="回到预测达成看板">&larr; 返回预测达成看板</a>
+    </div>
+    <div class="reviewnote" id="reviewNote"></div>
+    <div class="rvtw"><table class="rvt" id="reviewTable"></table></div>
   </section>
 
   <footer>
@@ -2501,6 +2574,17 @@ function renderDim(section){
   dimBlock(section, dimKey, no);
 }
 function renderTopMeta(){
+  // 月度复盘页：数据独立（1~11 月），覆盖顶部 meta 为复盘自己的区间/站点/业务组，不显示主看板的周/月区间
+  if(document.body && document.body.classList && document.body.classList.contains('review-only')){
+    const rp = RV.periods || [];
+    const r0 = rp[0], rn = rp[rp.length-1];
+    const rLabel = (r0 && rn) ? (r0.label + ' – ' + rn.label) : '—';
+    document.getElementById('topMeta').innerHTML =
+      `<span class="pill">数据区间 <b>${rLabel}</b>（${rp.length} 个月）</span>
+       <span class="pill">站点 <b>${(RV.sites||[]).length}</b>｜业务组 <b>${(RV.groups||[]).length}</b></span>
+       <span class="pill">数据源 <b>${esc(RV.src||'')}</b></span>`;
+    return;
+  }
   const fmtD = s => String(s).replace(/^(\d{4})-(\d{2})-(\d{2})$/, (m,y,mo,d)=>`${y}.${+mo}.${+d}`);
   const ps = D.periods;
   const p0 = ps.length? ps[0] : null, pn = ps.length? ps[ps.length-1] : null;
@@ -2556,6 +2640,10 @@ function q4Window(){
    「全部站点」是两国并排看的视图，没有单一库存口径，三列显示「—」。
    三级分类取「5.三级分类」的 E 列，国家Listing 取「6.Listing」的 G 列。 */
 const INV = (DB && DB.inv) || {cat:{}, catBu:{}, listing:{}};
+/* 月度复盘数据（独立页）：站点×业务组 9 种组合 × 每月 6 指标，由 build_review.py 生成 */
+const RV = (DB && DB.review) || {periods:[], metrics:[], sites:[], groups:[], combos:{}};
+const RV_MET_CLS = {w70:'rvw70', wRate:'rvwRate', wRateOos:'rvwRateOos', mRate:'rvmRate', mRateOos:'rvmRateOos', dms:'rvdms'};
+const rvState = { site:'all', group:'all' };
 /* 当前站点对应的库存国家：'MX' / 'BR' / null（全部站点 → 无单一口径） */
 function invCountry(){
   if(state.site==='ALL') return null;
@@ -2976,6 +3064,123 @@ function renderQ4(){
   if(jn) jn.innerHTML = `三级分类 <b>${hit['三级分类'].size}</b> · Listing <b>${hit['国家Listing'].size}</b>`;
 }
 
+/* ---------- 月度复盘数据（独立页） ---------- */
+function rvFmt(m, v){
+  if(v==null || !isFinite(v)) return '—';
+  return m.fmt==='pct' ? fmtPct(v) : fmtN(v);
+}
+/* 阈值标绿：达成率 <90%、占比(w70 70%-130%预测权重) <35% → 绿（绿=未达成/落后） */
+const RV_THRESH = { w70:0.35, wRate:0.90, wRateOos:0.90, mRate:0.90, mRateOos:0.90 };
+function rvLow(m, v){
+  if(v==null || !isFinite(v)) return false;
+  const t = RV_THRESH[m.key];
+  if(t==null) return false;
+  // 按显示精度（百分数 1 位小数）四舍五入后再比，避免 89.99% 显示成 90.0% 却仍标绿
+  const pct = Math.round(v*1000)/10;
+  return pct < t*100;
+}
+/* 环比单元格：达成率/权重=百分点差、DMS=增长率，统一用 % 符号；
+   红涨绿跌（--up=红=达成变好/上升，--down=绿=下降），与主看板语义一致 */
+function rvMomCell(m, v){
+  if(v==null || !isFinite(v)) return '<td>—</td>';
+  const up = v>0, dn = v<0;
+  const cls = up ? 'rvup' : (dn ? 'rvdn' : '');
+  const arr = up ? '↑' : (dn ? '↓' : '');
+  return '<td class="'+cls+'">'+arr+(v*100).toFixed(1)+'%</td>';
+}
+function renderReviewFilters(){
+  const host = document.getElementById('reviewFilters');
+  if(!host) return;
+  const siteOpts = [['all','全部站点']].concat((RV.sites||[]).map(s=>[s.code, s.label]));
+  const groupOpts = [['all','全部业务组']].concat((RV.groups||[]).map(g=>[g, g]));
+  host.innerHTML =
+    '<div class="fgroup"><label>站点</label><div class="chips">'
+    + siteOpts.map(([c,l])=>`<div class="chip ${rvState.site===c?'on':''}" data-rvsite="${esc(c)}">${esc(l)}</div>`).join('')
+    + '</div></div>'
+    + '<div class="fgroup"><label>业务组</label><div class="chips">'
+    + groupOpts.map(([c,l])=>`<div class="chip ${rvState.group===c?'on':''}" data-rvgroup="${esc(c)}">${esc(l)}</div>`).join('')
+    + '</div></div>';
+  host.querySelectorAll('[data-rvsite]').forEach(el=>el.onclick=()=>{ rvState.site=el.dataset.rvsite; renderReview(); });
+  host.querySelectorAll('[data-rvgroup]').forEach(el=>el.onclick=()=>{ rvState.group=el.dataset.rvgroup; renderReview(); });
+}
+function renderReview(){
+  const host = document.getElementById('reviewTable');
+  if(!host) return;
+  const sc = document.getElementById('reviewScope');
+  if(sc){
+    const siteLabel = rvState.site==='all' ? '全部站点'
+      : (((RV.sites||[]).find(s=>s.code===rvState.site)||{}).label || rvState.site);
+    sc.textContent = `· ${siteLabel} · ${rvState.group==='all' ? '全部业务组' : rvState.group}`;
+  }
+  const note = document.getElementById('reviewNote');
+  if(note){
+    const nM = (RV.periods||[]).length;
+    note.innerHTML =
+      '<b>指标口径</b>：加权达成 = 订单销量 ÷ 销售预测(加权)；加权达成(断货清洗) = 订单销量 ÷ 断货清洗-销售预测；'
+      + '最新版达成 = 订单销量 ÷ 销售预测(最新版)；最新版达成(断货清洗) = 订单销量 ÷ 断货清洗-销售预测(最新版)；'
+      + '70%-130%预测权重 = 加权达成落在[70%,130%]的 SKU 预测量 ÷ 同范围加权预测；实际DMS = 订单销量 ÷ 当月自然天数。'
+      + `<b>合计</b> = ${nM} 个月整体（Σ分子 ÷ Σ分母，DMS = Σ订单 ÷ Σ自然月天数）。`
+      + '<b>环比</b> = 最新月 vs 上月（达成率/权重为百分点差、DMS 为增长率，↑红↓绿）。数据源：'
+      + esc(RV.src || '日明细数据 (22)') + '。';
+  }
+  renderReviewFilters();
+  const ms = RV.metrics || [];
+  const months = RV.periods || [];
+  const groups = RV.groups || [];
+  // 「全部业务组」时按业务组拆列：每个指标下「组1 / 组2 / 总计」三列；选单个业务组时单列。
+  const split = rvState.group === 'all' && groups.length > 1;
+  const cols = split
+    ? groups.map(g => ({ combo: RV.combos[rvState.site + '|' + g], label: g, sum:false }))
+        .concat([{ combo: RV.combos[rvState.site + '|all'], label: '总计', sum:true }])
+    : [{ combo: RV.combos[rvState.site + '|' + rvState.group], label: '', sum:false }];
+  host.className = split ? 'rvt split' : 'rvt';
+
+  let h = '<thead>';
+  if(split){
+    h += '<tr><th class="rvmo" rowspan="2">年月</th>';
+    ms.forEach(m=>{ h += '<th class="'+(RV_MET_CLS[m.key]||'')+'" colspan="'+cols.length+'">'+esc(m.label)+'</th>'; });
+    h += '</tr><tr>';
+    ms.forEach(()=>{ cols.forEach(c=>{ h += '<th class="rvsub'+(c.sum?' rvsum':'')+'">'+esc(c.label)+'</th>'; }); });
+    h += '</tr>';
+  } else {
+    h += '<tr><th class="rvmo">年月</th>';
+    ms.forEach(m=>{ h += '<th class="'+(RV_MET_CLS[m.key]||'')+'">'+esc(m.label)+'</th>'; });
+    h += '</tr>';
+  }
+  h += '</thead><tbody>';
+
+  if(cols.some(c=>c.combo)){
+    months.forEach(p=>{
+      h += '<tr><td class="rvmo">'+esc(p.label)+'</td>';
+      ms.forEach(m=>{
+        cols.forEach(c=>{
+          const row = c.combo ? c.combo[p.iso] : null;
+          const v = row ? row[m.key] : null;
+          h += '<td'+(rvLow(m,v)?' class="rvlow"':'')+'>'+rvFmt(m, v)+'</td>';
+        });
+      });
+      h += '</tr>';
+    });
+    h += '<tr class="rvtotal"><td class="rvmo">合计</td>';
+    ms.forEach(m=>{
+      cols.forEach(c=>{
+        const v = c.combo&&c.combo.total ? c.combo.total[m.key] : null;
+        h += '<td'+(rvLow(m,v)?' class="rvlow"':'')+'>'+rvFmt(m, v)+'</td>';
+      });
+    });
+    h += '</tr>';
+    h += '<tr class="rvmom"><td class="rvmo">最新月环比</td>';
+    ms.forEach(m=>{
+      cols.forEach(c=>{ h += rvMomCell(m, c.combo&&c.combo.mom?c.combo.mom[m.key]:null); });
+    });
+    h += '</tr>';
+  } else {
+    h += '<tr><td class="rvmo" colspan="'+(ms.length*cols.length+1)+'" style="text-align:center;color:var(--muted)">暂无数据</td></tr>';
+  }
+  h += '</tbody>';
+  host.innerHTML = h;
+}
+
 /* ---------- 左侧目录导航 ---------- */
 /* Q4 页面用自己的目录：四张清单（卡片 id 由 renderQ4 按顺序生成 q4c-0..3） */
 function q4NavRows(){
@@ -2986,9 +3191,16 @@ function q4NavRows(){
     {sel:'#q4c-3', no:'04', label:'达成异常 · 国家Listing'}
   ];
 }
+/* 月度复盘页目录：两个大目录，目前只做了「预测达成指标表现」 */
+function reviewNavRows(){
+  return [
+    {sel:'#reviewBlock', no:'01', label:'预测达成指标表现'}
+  ];
+}
 function navRows(){
-  const isQ4 = document.body && document.body.classList && document.body.classList.contains('q4-only');
-  if(isQ4) return q4NavRows();
+  const body = document.body && document.body.classList;
+  if(body && body.contains('q4-only')) return q4NavRows();
+  if(body && body.contains('review-only')) return reviewNavRows();
   return [{sel:'#mainSite', no:'01', label:'站点整体表现'}].concat(
     DIM_KEYS.map((k,i)=>({sel:`[data-dim="${k}"]`, no:String(i+2).padStart(2,'0'), label:DIM_LABEL[k]}))
   );
@@ -3093,7 +3305,7 @@ function applyQ4View(){
      否则目录点击/锚点兜底会把 Q4 页直接踢回主看板。 */
   let on;
   if(/^q4/.test(h)) on = true;
-  else if(h==='') on = false;
+  else if(h==='' || /^review/.test(h)) on = false;
   else on = now;
   body.classList.toggle('q4-only', on);
   document.title = on ? ('Q4冲销异常 · ' + Q4_TITLE_MAIN) : Q4_TITLE_MAIN;
@@ -3121,13 +3333,54 @@ if(q4JumpEl) q4JumpEl.addEventListener('click', ()=>{
   if(typeof window!=='undefined' && window.location) window.location.hash = 'q4';
   else applyQ4View();
 });
+const reviewJumpEl = document.getElementById('reviewJump');
+if(reviewJumpEl) reviewJumpEl.addEventListener('click', ()=>{
+  if(typeof window!=='undefined' && window.location) window.location.hash = 'review';
+  else applyReviewView();
+});
 if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('hashchange', applyQ4View);
+
+/* 月度复盘页视图：与 Q4 同机制，用 URL 的 #review 切到独立页面。
+   ⚠️ 两个视图（q4 / review）共用同一个 hash，各自 toggle 自己的 body class，
+   并且都在对方前缀出现时明确退出，保证 q4-only 与 review-only 互斥。 */
+const REVIEW_TITLE_MAIN = document.title;
+function applyReviewView(){
+  const body = document.body;
+  if(!body || !body.classList) return;
+  const loc = (typeof window!=='undefined' && window.location) ? window.location : {hash:''};
+  const h = (loc.hash || '').replace(/^#/,'');
+  const now = body.classList.contains('review-only');
+  let on;
+  if(/^review/.test(h)) on = true;
+  else if(h==='' || /^q4/.test(h)) on = false;
+  else on = now;
+  body.classList.toggle('review-only', on);
+  if(on) document.title = '月度复盘数据 · ' + REVIEW_TITLE_MAIN;   // 只在自己激活时改 title，退出交给对方/主看板
+  if(on && !now) window.scrollTo(0, 0);
+  if(_booted && now!==on){
+    if(typeof closeTrendPop==='function') closeTrendPop();
+    renderNav();
+    renderTopMeta();       // 顶部数据区间随视图切换（复盘页显示自己的 1~11 月区间）
+    if(!on){
+      renderAll();
+      window.scrollTo(0, 0);
+    }else{
+      renderReview();
+      window.scrollTo(0, 0);
+    }
+    void document.body.offsetHeight;
+  }
+}
+const reviewBackEl = document.getElementById('reviewBack');
+if(reviewBackEl) reviewBackEl.href = '#';
+if(typeof window!=='undefined' && window.addEventListener) window.addEventListener('hashchange', applyReviewView);
 
 function renderAll(){
   renderFilters();
   renderSite();
   DIM_KEYS.forEach(k=>renderDim(blockOf(k)));
   renderQ4();
+  renderReview();
   if(trendPop) renderTrendPop();     // 弹窗开着时跟随筛选/下钻一起刷新
 }
 function boot(){
@@ -3138,6 +3391,7 @@ function boot(){
   renderAll();
   _booted = true;
   applyQ4View();            // 直接带 #q4 打开时，进来就是 Q4 页面 + 它自己的目录
+  applyReviewView();        // 直接带 #review 打开时，进来就是月度复盘页 + 它自己的目录
 }
 boot();
 </script>
