@@ -17,6 +17,7 @@
 import json
 import math
 import os
+import re
 import numpy as np
 import pandas as pd
 
@@ -98,17 +99,42 @@ def read_source(path):
     return d
 
 
+def read_filter_range(path):
+    """读源表「日明细数据_过滤条件」sheet 第 3 列的日期区间，返回 (开始, 结束) 或 None。
+
+    源表该 sheet 首行形如 `【日期·日期】属于"2026.12.1 - 2026.12.12"`。
+    用它判定某个「年月」是完整月还是部分月（截止早于月末即部分月）。
+    """
+    if not os.path.exists(path):
+        return None
+    try:
+        d = pd.read_excel(path, sheet_name='日明细数据_过滤条件', header=None)
+    except Exception:
+        return None
+    for _, row in d.iterrows():
+        txt = str(row.get(2, ''))
+        m = re.search(
+            r'属于"([0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2})\s*-\s*([0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2})"', txt)
+        if m:
+            s = pd.Timestamp(m.group(1).replace('.', '-'))
+            e = pd.Timestamp(m.group(2).replace('.', '-'))
+            return (s, e)
+    return None
+
+
 def merge_sources(paths):
     """按顺序合并多个源；同一个「年月」只保留**最后一个**提供它的源的全部行。
 
     注意不能写成 `drop_duplicates(subset=[年月])` —— 那会把每个月只留一行。
     这里先按「后源优先」算出每个月份的归属源，再整月取该源的数据。
+    返回 (合并后的 df, {年月: (过滤开始, 过滤结束) 或 None})。
     """
     frames = [read_source(p) for p in paths]
     owner = {}
     for i, d in enumerate(frames):
         for m in d[TIME_COL].unique():
             owner[m] = i                      # 后出现的源覆盖先出现的
+    month_range = {m: read_filter_range(paths[i]) for m, i in owner.items()}
     parts = []
     for i, d in enumerate(frames):
         sel = d[d[TIME_COL].map(owner) == i]
@@ -118,7 +144,7 @@ def merge_sources(paths):
             parts.append(sel)
         else:
             print(f'源 {os.path.basename(paths[i])} → 全部月份都被后面的源覆盖，忽略')
-    return pd.concat(parts, ignore_index=True)
+    return pd.concat(parts, ignore_index=True), month_range
 
 
 def apply_latest_attrs(df):
@@ -304,7 +330,7 @@ def reassign_orphan_owner(df):
 
 
 def main():
-    df = merge_sources(SRCS)
+    df, month_range = merge_sources(SRCS)
     for c in ('最早SKU', '预测SKU'):
         if c in df.columns:
             df[c] = df[c].astype(str).str.strip()
@@ -439,14 +465,24 @@ def main():
         ])
 
     # 月份标签：date = 该月 1 号，end = 该月月末
+    # 部分月（截止早于月末）在 label 后标注实际日期区间，完整月直接写「X年X月」。
     period_meta = []
     for m in months:
         d = pd.Timestamp(m + '-01')
         end = d + pd.offsets.MonthEnd(0)
+        label = f"{d.year}年{d.month}月"
+        rng = month_range.get(m)
+        if rng:
+            s, e = rng
+            if not (s <= d and e >= end):
+                # 非完整月：标注该月实际覆盖的日期区间（夹到当月范围内）
+                cs = max(d, s)
+                ce = min(end, e)
+                label += f"（{cs.month}.{cs.day}-{ce.month}.{ce.day}）"
         period_meta.append({
             'date': d.strftime('%Y-%m-%d'),
             'end': end.strftime('%Y-%m-%d'),
-            'label': f"{d.year}年{d.month}月",
+            'label': label,
             'iso': m,
             'short': f"{d.month}月",
         })
