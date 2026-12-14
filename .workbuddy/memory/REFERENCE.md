@@ -160,6 +160,10 @@ mask = is_orphan & newv.notna()   # 查不到的保留原值
   修法：`git config --local credential.helper '!"<路径>"'` → push → `git config --local --unset-all credential.helper` 还原。⚠️ 沙箱**仍会报「拦截」但实际已成功** → 必须 `git ls-remote` 确认，**不重试**。
   🔴 **`push` 与 `--unset-all` 必须分成两条命令跑**（2026-12-10 实测）：合成一条时 push 若被 SIGTERM 中断（**无 stdout/stderr**，与「有输出但报拦截」不同），还原那半句就**没跑到**，会残留 local helper。
   中断后先 `git ls-remote` 确认远程是否已更新：已更新 → **只补跑 `--unset-all`**；未更新 → 再设 helper 重推一次。
+- 🔴 **push 凭据（2026-12-14 环境升级后的新坑）**：git 已变为 `E:/LeStoreDownload/WorkBuddy/versions/5.12.3/resources/vendor/PortableGit/mingw64/bin/git.exe`（git 2.55.0）。
+  全局 helper 现在指向 **`E:/LeStoreDownload/WorkBuddy/resources/vendor/PortableGit/mingw64/bin/git-credential-manager.exe`（缺 `versions/5.12.3` 段，不存在）** → 每次 push 都打印一条 `store/erase: ... No such file or directory` 噪音，但**不影响 push**（system 级 `manager` = GCM 2.9.0 仍正常，与 1.3.0 是同一 132920 字节二进制）。
+  - ⚠️ **push 报 `remote: Invalid username or token` = token 失效，不是「沙箱拦截」**。处置：用户重新生成 PAT → `printf 'protocol=https\nhost=github.com\nusername=<用户名>\npassword=<PAT>\n\n' | git credential approve` 存入系统 GCM → 再 push 即成功。
+  - 全局 helper 路径缺 `versions/5.12.3` 属环境升级遗留 bug，**暂未改全局 `~/.gitconfig`**（靠 system manager 存储已够）。
 
 ## 无头 Edge 探针
 - `--screenshot` 要绝对 Windows 路径、`--user-data-dir` 每次唯一、配 `--virtual-time-budget`。
