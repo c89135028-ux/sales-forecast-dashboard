@@ -19,7 +19,7 @@ BUILD = pathlib.Path(__file__).resolve().parent
 ROOT = BUILD.parent
 INV_JSON = BUILD / 'inventory.json'
 
-SRC = pathlib.Path(r'E:/ziel浏览器下载/MX&BR冲坑周跟进-W48.xlsx')
+SRC = pathlib.Path(r'E:/ziel浏览器下载/MX&BR冲坑周跟进-W49.xlsx')
 HEADER_ROW = 4
 COUNTRIES = ('MX', 'BR')
 STOCK_HEADS = ('总可销售展示库存', '7DMS', '可售天数')
