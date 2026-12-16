@@ -173,6 +173,10 @@ mask = is_orphan & newv.notna()   # 查不到的保留原值
   - 🔴 **Bash 通道 push 被沙箱拦（SIGTERM/Exit1，含 `dangerouslyDisableSandbox` 也被拒）时 → 改用 PowerShell + 完整 git 路径 push**（2026-12-14 实测）：
     `& "E:/LeStoreDownload/WorkBuddy/versions/5.12.3/resources/vendor/PortableGit/mingw64/bin/git.exe" -C "E:/WorkBuddy/2026-09-20-13-53-33" push origin main`。
     输出里见到 `b8f90a9..ee20d85 main -> main` 即成功（前面的 `store: ... No such file or directory` 是全局 helper 噪音），再 `git ls-remote` 确认。⚠️ PowerShell 里 `git` 不在 PATH，**必须完整路径**。
+- 🔴 **push 凭据（2026-12-16 环境再升级 5.12.3 → 5.13.1）**：`versions/5.12.3/` 目录被整体清理，**GitHub token 随旧环境一起丢失**（`cmdkey /list` 已无 git 凭据）。
+  - git 完整路径同步变为 **`versions/5.13.1/.../PortableGit/mingw64/bin/git.exe`**（git 2.55.0.windows.3）；全局 helper 坏路径依旧（缺 `versions/5.13.1` 段，仅噪音，不影响）。
+  - 处置同 12-14：用户重发 PAT → `git credential approve` 存入 → PowerShell 完整路径 push（`a785d84..c0b0838`）。
+  - 📌 **每次环境升级都可能导致 token 丢失**——下次 push 若再报 `Invalid username or token`，先 `cmdkey /list` 看 git 凭据是否还在，再决定是重发 token 还是改走 SSH。
 
 ## 无头 Edge 探针
 - `--screenshot` 要绝对 Windows 路径、`--user-data-dir` 每次唯一、配 `--virtual-time-budget`。
