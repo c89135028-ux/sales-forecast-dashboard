@@ -161,6 +161,10 @@ mask = is_orphan & newv.notna()   # 查不到的保留原值
 - **同月重出**（2026-12-03 (14) vs (12)；2026-12-08 (18) vs (16)）：新表 append 到 `SRCS` 末尾 + `LATEST_ATTR_SRC` 用新版替换旧版；
   换前**逐键比对共用键五项信息冲突**（0 冲突才不跳变）与订单差异。
   ⚠️ 同月重出**不新增周期**（月报周期数不变），只改该月数值——不要拿周期数当验证依据，要看**最新期 KPI 数值**。
+- 🔴 **月表换基准、且用户说「周表不动」时（2026-12-21 (26)）**：月表 `LATEST_ATTR_SRC` **只留最新月表、去掉并列的旧周表**。
+  原因：新月表（(26) 12.1-12.19）已**完全覆盖旧周表（(24)）的全部 SKU（0 缺失）**，且旧周表负责人停留在旧值、与新月表新负责人冲突，
+  并列会让 `apply_latest_attrs` 的「众数取负责人」与 `verify_data.py` 的「后覆盖」逻辑分叉（曾报「业务负责人与最新表不一致 277 行」）。
+  判定：`(新月 SKU 键集合) ⊇ (旧周表 SKU 键集合)` 成立即可去周表。周表构建器 `build_data.py` 的 `LATEST_ATTR_SRC` 保持不动。
 - **push 凭据**：`~/.gitconfig` 全局 helper 指向 `PortableGit/mingw64/bin/git-credential-manager.exe`（**失效**，升级后缺 `versions/5.12.3` 层）；
   可用版本是 `C:/Users/Thinkpad/.workbuddy/binaries/PortableGit/versions/1.3.0/mingw64/bin/git-credential-manager.exe`。
   修法：`git config --local credential.helper '!"<路径>"'` → push → `git config --local --unset-all credential.helper` 还原。⚠️ 沙箱**仍会报「拦截」但实际已成功** → 必须 `git ls-remote` 确认，**不重试**。
