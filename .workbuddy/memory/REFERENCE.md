@@ -181,6 +181,11 @@ mask = is_orphan & newv.notna()   # 查不到的保留原值
   - git 完整路径同步变为 **`versions/5.13.1/.../PortableGit/mingw64/bin/git.exe`**（git 2.55.0.windows.3）；全局 helper 坏路径依旧（缺 `versions/5.13.1` 段，仅噪音，不影响）。
   - 处置同 12-14：用户重发 PAT → `git credential approve` 存入 → PowerShell 完整路径 push（`a785d84..c0b0838`）。
   - 📌 **每次环境升级都可能导致 token 丢失**——下次 push 若再报 `Invalid username or token`，先 `cmdkey /list` 看 git 凭据是否还在，再决定是重发 token 还是改走 SSH。
+- ✅ **已改走 SSH 推送（2026-12-21，token 方案废弃）**：环境 5.13.1 → **5.13.2**，token 第二次丢失，用户选 SSH 方案一劳永逸。
+  - 生成密钥：`ssh-keygen -t ed25519 -C "c89135028-ux@github" -f ~/.ssh/id_ed25519 -N ""`；公钥加到 GitHub → Settings → SSH and GPG keys。
+  - 切远程：`git remote set-url origin git@github.com:c89135028-ux/sales-forecast-dashboard.git`。
+  - push 仍走 **PowerShell + 完整 git 路径**（Bash 通道 push 被沙箱拦），但不再走凭据、不弹窗。git 完整路径随环境升级会变，push 前先 `ls -d /e/LeStoreDownload/WorkBuddy/versions/*/` 取当前版本号拼 `.../versions/<v>/resources/vendor/PortableGit/mingw64/bin/git.exe`。
+  - 验证：`ssh -T git@github.com` 返回 `Hi c89135028-ux!` 即认证 OK（exit code 1 是正常的）。
 
 ## 无头 Edge 探针
 - `--screenshot` 要绝对 Windows 路径、`--user-data-dir` 每次唯一、配 `--virtual-time-budget`。
