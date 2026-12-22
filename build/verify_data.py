@@ -74,6 +74,15 @@ def parse_latest_sources(build_file):
     return re.findall(r"r?['\"](.+?)['\"]", m.group(1)) if m else []
 
 
+def parse_exclude_weeks(build_file):
+    """从构建脚本解析 EXCLUDE_WEEKS（周报要排除的部分周，如 12-20 仅 1 天数据）。"""
+    txt = open(os.path.join(HERE, build_file), encoding='utf-8').read()
+    m = re.search(r'^EXCLUDE_WEEKS\s*=\s*\{([^}]*)\}', txt, re.M)
+    if not m:
+        return set()
+    return set(re.findall(r"['\"](\d{4}-\d{2}-\d{2})['\"]", m.group(1)))
+
+
 def read_source(path, tcol):
     d = pd.read_excel(path, sheet_name=0)
     raw_n = len(d)
@@ -120,6 +129,13 @@ def check_mode(key):
     else:
         df, origin = merge_sources(paths, tcol)
         raw_n = sum(read_source(p, tcol)[1] for p in paths)
+    # 周报：排除部分周（如 12-20 仅 1 天），与 build_data.py 的 EXCLUDE_WEEKS 保持一致
+    excl = parse_exclude_weeks(cfg['build'])
+    if excl:
+        df = df[~df[tcol].isin(excl)].copy()
+        for w in excl:
+            origin.pop(w, None)
+        print(f"  排除周 {sorted(excl)}")
     # 与构建同规则：无 SKU 身份的空行（源表尾部的残留行）不计入明细
     if '最早SKU' in df.columns and '预测SKU' in df.columns:
         _nosku = df['最早SKU'].isna() | df['预测SKU'].isna()

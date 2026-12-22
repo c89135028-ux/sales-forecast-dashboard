@@ -975,10 +975,15 @@ out.Q4冲销异常 = (()=>{
     const t15G = rrl.slice(0,q4TopN('国家Listing')).reduce((s,e)=> s+e.gap, 0);
     const p15Txt = scopeG>0 ? (t15G/scopeG*100).toFixed(1)+'%' : null;
     const sameTotal = (grid.split(fmtN(scopeG,1)).length-1) >= 4;   // 四张卡显示同一个总缺口
-    const sumOk = sumN===4 && expN===4 && p10Txt!=null && p15Txt!=null && sameTotal
-      && grid.indexOf('本表 TOP'+q4TopN('三级分类'))>=0 && grid.indexOf('本表 TOP'+q4TopN('国家Listing'))>=0
-      && grid.indexOf(p10Txt)>=0 && grid.indexOf(p15Txt)>=0
-      && (k40? grid.indexOf('TOP '+k40)>=0 : grid.indexOf('仍未到')>=0);
+    /* 整体加权缺口为负（实际超出预测）时，模板显示兜底文案「暂无可比口径」，不再算集中度占比 */
+    const sumOk = sumN===4 && expN===4 && (
+      scopeG>0
+        ? (p10Txt!=null && p15Txt!=null && sameTotal
+           && grid.indexOf('本表 TOP'+q4TopN('三级分类'))>=0 && grid.indexOf('本表 TOP'+q4TopN('国家Listing'))>=0
+           && grid.indexOf(p10Txt)>=0 && grid.indexOf(p15Txt)>=0
+           && (k40? grid.indexOf('TOP '+k40)>=0 : grid.indexOf('仍未到')>=0))
+        : (grid.split('暂无可比口径').length-1) === 4
+    );
     /* CSV 文本：表头 = 上级维度+名称+加权预测+订单销量+加权缺口+每期一列+判定 */
     const csv = String(q4CSV('share:三级分类'));
     const cl = csv.split('\\n');
@@ -1005,7 +1010,9 @@ out.Q4冲销异常 = (()=>{
       + ' | 筛选栏入口=' + (jumpOk? (expCat+'/'+expLst) : ('✕ '+jn))
       + ' | 名称弹表格=' + (popOk===true? 'ok' : ('✕ '+popOk))
       + ' | 视图切换=' + (viewOk.ok? ('ok '+viewOk.txt) : ('✕ '+viewOk.txt))
-      + ' | 集中度一句话=' + (sumOk? ('ok 整体缺口'+fmtN(scopeG,1)+' 三级分类TOP10='+p10Txt+' ListingTOP15='+p15Txt+' TOP'+k40+'达40% 卡片'+sumN+' 导出'+expN)
+      + ' | 集中度一句话=' + (sumOk? (scopeG>0
+                                ? ('ok 整体缺口'+fmtN(scopeG,1)+' 三级分类TOP10='+p10Txt+' ListingTOP15='+p15Txt+' TOP'+k40+'达40% 卡片'+sumN+' 导出'+expN)
+                                : ('ok 整体缺口为负(实际超出预测) 卡片'+sumN+' 导出'+expN+' 均显示兜底'))
                                 : ('✕ 卡片'+sumN+'/4 导出'+expN+' 整体'+fmtN(scopeG,1)+' 期望'+p10Txt+'/TOP'+k40+' 同数'+sameTotal))
       + ' | 导出CSV=' + (csvOk? ('ok 列'+ch+' 行'+(cl.length-1)) : ('✕ 列'+ch+'/期望'+(9+q4Window().length+1)+' 行'+(cl.length-1)+'/'+rr.length))
       + ' | 库存三列=' + (brOk&&brHasData? ('ok 巴西取值'+(brIv-brEmpty)+'/'+brIv) : ('✕ 巴西 '+(brIv-brEmpty)+'/'+brIv+' 桶数据'+brHasData))
